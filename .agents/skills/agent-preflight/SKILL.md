@@ -7,7 +7,7 @@ description: Set Jhonny's git author, commit signing, and repo hooks before the 
 
 Run this before the first commit in a repository that follows binah. The script is `scripts/agent-preflight.sh`. It reads `policy/author` and `policy/forbidden-trailers`, sets the author, turns signing on, sets `push.default` to `current`, and installs `.githooks`.
 
-The author is `jhonnyisaacc <60485595+jhonnyisaacc@users.noreply.github.com>`. Branch names match `policy/branch-name.regex`. A `Co-authored-by` trailer that names Cursor is removed. Other co-authors stay.
+The author is `heyjonyyy <60485595+heyjonyyy@users.noreply.github.com>`. Branch names match `policy/branch-name.regex`. A `Co-authored-by` trailer that names Cursor is removed. Other co-authors stay.
 
 ## Before the first commit
 

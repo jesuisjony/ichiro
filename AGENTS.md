@@ -16,6 +16,6 @@ Read [CHARTER.md](CHARTER.md) before any work. The posture is `RESEARCH_AND_PAPE
 ## Git
 
 - Branches match `policy/branch-name.regex`: `<feat|fix|hotfix|chore|docs|refactor|test|release>/<kebab-case>`.
-- Run `bash scripts/agent-preflight.sh` before the first commit. Commits are signed by `jhonnyisaacc` and carry no AI co-author trailer.
+- Run `bash scripts/agent-preflight.sh` before the first commit. Commits are signed by `heyjonyyy` and carry no AI co-author trailer.
 - Pull requests open as drafts with `## Why`, `## What changed`, `## How to test`. One pull request, one job. Squash merge only.
 - Editing `policy/`, `.github/workflows/`, `scripts/check-*.sh`, the charter, or anything near execution or secrets is Tier A and needs Jhonny's approval.

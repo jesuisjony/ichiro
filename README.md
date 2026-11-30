@@ -34,7 +34,7 @@ Safety: `RESEARCH_AND_PAPER_ONLY_HUMAN_GATED`. Research, backtests, alerts and p
 
 ## Relation to other repos
 
-[Rocket](https://github.com/jhonnyisaacc/rocket) is read-only BTC derivatives research under its own charter. [Whale](https://github.com/jhonnyisaacc/whale) is the wallet. ichiro imports neither. Execution, when a capital authorization exists, goes through a separately reviewed path.
+[Rocket](https://github.com/heyjonyyy/rocket) is read-only BTC derivatives research under its own charter. [Whale](https://github.com/heyjonyyy/whale) is the wallet. ichiro imports neither. Execution, when a capital authorization exists, goes through a separately reviewed path.
 
 ## Workflow
 

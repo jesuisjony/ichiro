@@ -1,0 +1,7 @@
+numpy>=2.5
+pandas>=3.0
+pyarrow>=26
+requests>=2.34
+
+[dev]
+pytest>=9.2
