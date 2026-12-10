@@ -43,4 +43,24 @@ One JSON object per line in `journal/YYYY-MM.jsonl`. Pre-entry and review are se
 {"event":"review","decision_id":"2026-11-16T14:15Z-SOL-PERP-S1","ts":"2026-11-16T17:40:00Z","exit_reason":"tp2","r_multiple":1.4,"cost_r":0.12,"followed_plan":true,"mistake":"none","lesson":""}
 ```
 
-Required fields for `action: "enter"`: `decision_id`, `ts`, `mode`, `market`, `setup`, `direction`, `thesis`, `entry`, `invalidation`, `tp`, `risk_frac`, `strategy_version`. The schema becomes a JSON Schema file when the journal CLI lands.
+Required fields for `action: "enter"`: `decision_id`, `ts`, `mode`, `market`, `track`, `setup`, `direction`, `thesis`, `entry`, `invalidation`, `tp`, `risk_frac`, `strategy_version`.
+
+## Commands
+
+`python -m ichiro.journal` writes manual and simulated decisions to `journal/YYYY-MM.jsonl`. It uses the paper bot's writer, so both produce the same format. It reads and writes local files only.
+
+```bash
+python -m ichiro.journal pre --market SOL-PERP --track scalp --setup S1 --regime hot --direction long \
+  --thesis "Sweep below 20-bar low rejected on a hot day" --entry 182.40 --invalidation 181.10 \
+  --tp 183.70 184.95 --risk-frac 0.005 --notional 7000 --leverage 0.7 --liq-to-stop 22 --strategy-version v0.1
+python -m ichiro.journal review --decision-id 2026-11-16T14:15Z-SOL-PERP-S1 --exit-reason tp2 \
+  --r 1.4 --cost-r 0.12 --followed-plan yes --mistake none --lesson ""
+python -m ichiro.journal validate
+```
+
+- `pre` prints the `decision_id`. By default it is built from the time, market and setup. Set it with `--decision-id`. `--mode` is `manual` (default) or `simulated`, and `--ts` defaults to now in UTC.
+- `pre` refuses an entry with no `--invalidation` or with an invalidation on the profit side of the entry. It also refuses a `decision_id` that is already in the journal.
+- `review` refuses a `decision_id` that has no entered decision in the journal, and a second review of the same decision. It copies `mode`, `track` and `market` from the decision.
+- `validate` checks every file in `journal/`, or the files you pass. It prints one line per malformed event, duplicate `id` or review without a decision, then exits 1. A clean journal prints `ok`.
+
+Every row also carries an `id` and an integer `ts_ms` that picks the monthly file. For the paper bot, `decision_id` is its `id` without the last `:` part. Journals the paper bot wrote before `decision_id` existed fail `validate`.
