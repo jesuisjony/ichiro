@@ -162,7 +162,7 @@ def track_b(store, t, phoenix_markets):
             rows.append({"id": f"B:{ev['upbit']}:{ev['open_ms']}:review", "event": "review", "ts_ms": o["exit_ms"],
                          "ts": iso(o["exit_ms"]), "mode": "paper", "label": LABEL, "track": "B-upbit-open-short",
                          "market": ev["phoenix"], "exit_reason": o["exit_reason"], "r_multiple": o["r"],
-                         "ret": o["ret"], "entry": o["entry"]})
+                         "cost_r": o["cost_r"], "ret": o["ret"], "entry": o["entry"]})
     return rows, status
 
 
@@ -206,11 +206,18 @@ def status(root):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["run", "status", "once"])
+    ap.add_argument("command", choices=["run", "status", "once", "report"])
     ap.add_argument("--root", default=".")
     ap.add_argument("--interval", type=int, default=60)
+    ap.add_argument("--backtest")
     A = ap.parse_args()
-    if A.command == "run":
+    if A.command == "report":
+        from ichiro import report
+        found = sorted(Path("strategies/backtests/v0.1").glob("*/summary.json"))
+        path = A.backtest or (found[-1] if found else ap.error("no backtest summary found, pass --backtest"))
+        reports = report.build(report.load_journal(A.root), report.load_backtest(path), now_ms())
+        print(report.render(reports))
+    elif A.command == "run":
         run(A.root, A.interval)
     elif A.command == "once":
         store = Store(A.root)

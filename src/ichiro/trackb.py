@@ -44,7 +44,7 @@ def outcome(open_ms, candles_1m, funding, cost_side, now_ms=None):
     pnl = qty * (entry - exit_price) - costs - funding_paid
     return {"status": "closed", "entry": entry, "entry_ms": entry_ms, "stop": stop, "exit": exit_price,
             "exit_ms": exit_ms, "exit_reason": reason, "ret": pnl / NOTIONAL, "r": pnl / risk_usd,
-            "funding_paid": funding_paid, "costs": costs}
+            "cost_r": (costs + max(funding_paid, 0)) / risk_usd, "funding_paid": funding_paid, "costs": costs}
 
 
 def phoenix_symbol(upbit_symbol, phoenix_symbols):

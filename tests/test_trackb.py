@@ -54,6 +54,13 @@ def test_short_receives_positive_funding():
     assert o["ret"] > 0
 
 
+def test_cost_r_counts_costs_and_paid_funding_in_risk_units():
+    c = minutes([10.0] * 1500)
+    f = pd.DataFrame({"time_ms": [1_790_000_000_000 + 3_600_000 * k for k in range(1, 25)], "rate": -0.0001})
+    o = trackb.outcome(1_790_000_000_000, c, f, 0.001)
+    assert o["cost_r"] == pytest.approx((2.0 + 2.4) / 202.0)
+
+
 def test_symbol_mapping_and_new_markets():
     assert trackb.phoenix_symbol("PEPE", {"kPEPE"}) == "kPEPE"
     assert trackb.phoenix_symbol("HYPE", {"HYPE"}) == "HYPE"
