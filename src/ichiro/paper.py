@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from ichiro import phoenix, trackb
+from ichiro import journal, phoenix, trackb
 from ichiro.backtest import cost_side
 from ichiro.features import hourly, quarter_hourly
 from ichiro.rules import SETUPS, signals
@@ -47,12 +47,9 @@ class Store:
 
     def write(self, rows):
         seen = self.written()
-        new = [r for r in rows if r["id"] not in seen]
-        for r in new:
-            path = self.journal_dir / f"{datetime.fromtimestamp(r['ts_ms'] / 1000, UTC):%Y-%m}.jsonl"
-            with path.open("a") as fh:
-                fh.write(json.dumps(r, default=float) + "\n")
-            self.state["written"].append(r["id"])
+        new = [{"decision_id": r["id"].rsplit(":", 1)[0], **r} for r in rows if r["id"] not in seen]
+        journal.append(self.journal_dir, new)
+        self.state["written"] += [r["id"] for r in new]
         return len(new)
 
 
