@@ -1,8 +1,11 @@
 README.md
 pyproject.toml
 src/ichiro/__init__.py
+src/ichiro/alerts.py
 src/ichiro/backtest.py
+src/ichiro/data_status.py
 src/ichiro/features.py
+src/ichiro/journal.py
 src/ichiro/paper.py
 src/ichiro/phoenix.py
 src/ichiro/report.py
@@ -15,8 +18,11 @@ src/ichiro.egg-info/SOURCES.txt
 src/ichiro.egg-info/dependency_links.txt
 src/ichiro.egg-info/requires.txt
 src/ichiro.egg-info/top_level.txt
+tests/test_alerts.py
+tests/test_data_status.py
 tests/test_fills.py
 tests/test_holdout_lock.py
+tests/test_journal.py
 tests/test_no_lookahead.py
 tests/test_report.py
 tests/test_sizing_and_costs.py

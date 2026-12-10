@@ -34,8 +34,8 @@ Safety: `RESEARCH_AND_PAPER_ONLY_HUMAN_GATED`. Research, backtests, alerts and p
 
 ## Relation to other repos
 
-[Rocket](https://github.com/heyjonyyy/rocket) is read-only BTC derivatives research under its own charter. [Whale](https://github.com/heyjonyyy/whale) is the wallet. ichiro imports neither. Execution, when a capital authorization exists, goes through a separately reviewed path.
+[Whale](https://github.com/jesuisjony/whale) is the wallet. Strategies call Whale through its client, and execution stays gated by [CHARTER.md](CHARTER.md): no live order goes out until Jhonny records a capital authorization in [`decisions/`](decisions/).
 
 ## Workflow
 
-Branches match `policy/branch-name.regex`. Pull requests open as drafts with `## Why`, `## What changed`, and `## How to test`, and merge by squash. Run `bash scripts/agent-preflight.sh` before the first commit.
+Branch names match [`policy/branch-name.regex`](policy/branch-name.regex). Run `./scripts/verify.sh` before you push. CI runs the same script as the `verify / verify` check. Pull requests open ready, not as drafts, with `## Why`, `## What changed`, and `## How to test`, and merge by squash through auto-merge (`gh pr merge --auto --squash`). See [AGENTS.md](AGENTS.md) for the full rules.
