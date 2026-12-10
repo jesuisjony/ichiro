@@ -5,6 +5,7 @@ src/ichiro/backtest.py
 src/ichiro/features.py
 src/ichiro/paper.py
 src/ichiro/phoenix.py
+src/ichiro/report.py
 src/ichiro/rules.py
 src/ichiro/sim.py
 src/ichiro/trackb.py
@@ -17,5 +18,6 @@ src/ichiro.egg-info/top_level.txt
 tests/test_fills.py
 tests/test_holdout_lock.py
 tests/test_no_lookahead.py
+tests/test_report.py
 tests/test_sizing_and_costs.py
 tests/test_trackb.py
