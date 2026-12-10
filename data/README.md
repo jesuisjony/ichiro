@@ -6,3 +6,5 @@ Raw and derived market data are not committed. Only manifests are.
 - `raw/` and `derived/`: local or external storage, ignored by git. See the layout in [data-infrastructure.md](../docs/data-infrastructure.md).
 
 Anything over about 1 MB goes to external storage, with its manifest committed here.
+
+`python -m ichiro.data_status` prints, for each candle dataset in the manifests, its first and last bar, missing bars, gap percentage and the age of the last bar. Its last line says whether the Phase 1 data criteria in [roadmap.md](../docs/roadmap.md) are met. It exits 1 when `data/` is missing.
