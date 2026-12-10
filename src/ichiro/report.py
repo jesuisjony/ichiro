@@ -108,7 +108,8 @@ def render(reports):
     for t in reports:
         out.append(f"{t.track} ({t.setup}){' ' + t.label if t.label else ''}: n {t.n}, "
                    f"expectancy {fmt(t.expectancy)}, 95% CI {span(t.ci)}, costs {fmt(t.cost_r)}, "
-                   f"max drawdown {fmt(t.max_dd_r)}, backtest CI {span(t.backtest_ci)} {t.vs_backtest}")
+                   f"max drawdown {fmt(t.max_dd_r)}, "
+                   + (f"backtest CI {span(t.backtest_ci)} {t.vs_backtest}" if t.backtest_ci else "no backtest"))
     found = [(t.track, m, ms) for t in reports for m, ms in t.gaps]
     out.append(f"gaps: {len(found)}")
     out += [f"  {track} {m} entry {iso(ms)} UTC" for track, m, ms in found]
