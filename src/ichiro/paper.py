@@ -4,14 +4,15 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import requests
 
 from ichiro import journal, phoenix, trackb
 from ichiro.backtest import cost_side
+from ichiro.execution import OrderRequest, SimulatorAdapter
 from ichiro.features import hourly, quarter_hourly
-from ichiro.rules import SETUPS, signals
-from ichiro.sim import Simulator
+from ichiro.rules import SETUPS, signals, size
 
 MARKETS = ["SOL", "BTC", "ETH"]
 TRACK_A = {"A-S3-H4": ("S3", True), "A-S1-H4": ("S1", True)}
@@ -80,15 +81,70 @@ def market_frames(t, start_ms):
     return out
 
 
-def track_a(store, data, t):
+def default_adapter(setup, frames, costs, funding):
+    return SimulatorAdapter(setup, frames, costs, funding)
+
+
+def _execute_track(track, setup, frames, sigs, costs, adapter, start_ms, t, written=None):
+    events = []
+    for m, f in frames.items():
+        sig_at = {s.i: s for s in sigs.get(m, [])}
+        times = f["time_ms"].to_numpy()
+        for i in np.flatnonzero((times >= start_ms) & (times < t)):
+            events.append((int(times[i]), m, int(i), sig_at.get(int(i))))
+    events.sort(key=lambda e: (e[0], e[1]))
+    decisions = []
+    seen = written or set()
+    is_replay = hasattr(adapter, "on_bar")
+    for bar_t, m, i, sig in events:
+        if is_replay:
+            adapter.on_bar(bar_t, m, i)
+        if sig is None:
+            continue
+        row = frames[m].iloc[i]
+        close_ms = int(row["close_ms"])
+        if not is_replay and f"{track}:{m}:{close_ms}:enter" in seen:
+            continue
+        close_px = float(row["close"])
+        equity = getattr(adapter, "equity", 10_000.0)
+        sz = size(equity, 0.005, close_px, sig.stop, costs[m], setup.leverage_cap)
+        if not is_replay and sz is None:
+            decisions.append({"ms": close_ms, "market": m, "action": "skip", "reason": "sizing_rejected"})
+            continue
+        notional = sz["notional"] if sz is not None else 0.0
+        order = OrderRequest(
+            market=m,
+            side=sig.side,
+            signal=sig,
+            notional_usd=notional,
+            price=close_px,
+            ts_ms=close_ms,
+            setup=setup.name,
+            track=track,
+            idempotency_key=f"{track}:{m}:{close_ms}:{sig.side}",
+        )
+        fill = adapter.place_order(order)
+        if not hasattr(adapter, "decisions"):
+            if fill.status == "skipped":
+                decisions.append({"ms": close_ms, "market": m, "action": "no_trade", "reason": fill.reason})
+            else:
+                decisions.append({"ms": close_ms, "market": m, "action": "enter", "side": sig.side, "stop": sig.stop})
+    all_decisions = adapter.decisions if hasattr(adapter, "decisions") else decisions
+    trades = adapter.trades if hasattr(adapter, "trades") else []
+    return trades, all_decisions
+
+
+def track_a(store, data, t, adapter_factory=default_adapter):
     rows, status = [], {}
     for track, (name, h4) in TRACK_A.items():
         setup = SETUPS[name]
         frames = {m: d[setup.timeframe] for m, d in data.items()}
         stale = [m for m, f in frames.items() if int(f["close_ms"].iat[-1]) < t - 2 * FRAME_MS[setup.timeframe]]
         sigs = {m: ([] if m in stale else signals(name, f, h4)) for m, f in frames.items()}
-        sim = Simulator(setup, frames, store.state["costs"], {m: d["funding"] for m, d in data.items()})
-        trades = sim.run(sigs, store.state["start_ms"], t, close_at_end=False)
+        adapter = adapter_factory(setup, frames, store.state["costs"], {m: d["funding"] for m, d in data.items()})
+        trades, decisions = _execute_track(
+            track, setup, frames, sigs, store.state["costs"], adapter, store.state["start_ms"], t, store.written()
+        )
         for m, f in frames.items():
             fired = {s.i for s in sigs[m]}
             window = f[(f["close_ms"] >= store.state["start_ms"]) & (f["close_ms"] <= t)]
@@ -101,7 +157,7 @@ def track_a(store, data, t):
                              "mode": "paper", "label": LABEL, "track": track, "setup": name, "market": m,
                              "action": "no_trade", "reason": "stale" if m in stale else "no_setup",
                              "regime": regime, "close": float(bar["close"]), "strategy_version": "v0.1"})
-        for d in sim.decisions:
+        for d in decisions:
             rows.append({"id": f"{track}:{d['market']}:{d['ms']}:{d['action']}", "event": "decision",
                          "ts_ms": d["ms"], "ts": iso(d["ms"]), "mode": "paper", "label": LABEL, "track": track,
                          "setup": name, "market": d["market"], "action": d["action"],
@@ -114,14 +170,18 @@ def track_a(store, data, t):
                          "track": track, "market": tr["market"], "exit_reason": tr["exit_reason"],
                          "r_multiple": tr["r"], "cost_r": tr["cost_r"], "pnl": tr["pnl"],
                          "entry": tr["entry"], "entry_ts": iso(tr["entry_ms"]), "strategy_version": "v0.1"})
-        p = sim.pos
+        open_positions = adapter.positions()
+        p = open_positions[0] if open_positions else None
+        pending = getattr(adapter, "pending", None)
+        pause_until = getattr(adapter, "pause_until", 0)
+        block_until = getattr(adapter, "block_until", 0)
         status[track] = {
-            "equity": sim.equity, "trades": len(trades), "stale": stale,
+            "equity": getattr(adapter, "equity", 10_000.0), "trades": len(trades), "stale": stale,
             "open": None if p is None else {"market": p.market, "side": p.side, "entry": p.entry, "stop": p.stop,
                                             "entry_ts": iso(p.entry_ms), "leverage": round(p.leverage, 2)},
-            "pending": None if sim.pending is None else sim.pending[0],
-            "paused_until": iso(sim.pause_until) if sim.pause_until > t else None,
-            "blocked_until": iso(sim.block_until) if sim.block_until > t else None,
+            "pending": None if pending is None else pending[0],
+            "paused_until": iso(pause_until) if pause_until > t else None,
+            "blocked_until": iso(block_until) if block_until > t else None,
             "today_r": sum(x["r"] for x in trades if x["exit_ms"] // 86_400_000 == t // 86_400_000),
         }
     return rows, status
@@ -163,10 +223,10 @@ def track_b(store, t, phoenix_markets):
     return rows, status
 
 
-def cycle(store):
+def cycle(store, adapter_factory=default_adapter):
     t = now_ms()
     data = market_frames(t, store.state["start_ms"])
-    rows_a, status_a = track_a(store, data, t)
+    rows_a, status_a = track_a(store, data, t, adapter_factory=adapter_factory)
     rows_b, status_b = track_b(store, t, set(phoenix.markets()))
     n = store.write(rows_a + rows_b)
     store.state["last_cycle"] = {"ts": iso(t), "ms": t, "track_a": status_a, "track_b": status_b, "new_rows": n}
