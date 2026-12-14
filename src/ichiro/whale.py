@@ -64,7 +64,7 @@ class WhaleClient(AbstractContextManager):
         self._send({"method": "notifications/initialized"})
 
     def call_tool(self, name, payload):
-        if name != "swap" or payload.get("mode") != "paper":
+        if name != "verify_tx" and (name != "swap" or payload.get("mode") != "paper"):
             raise ValueError("whale client only supports paper swaps")
         try:
             if self._process is None:

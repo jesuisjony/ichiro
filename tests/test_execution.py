@@ -601,3 +601,112 @@ def test_historical_replay_accepts_both_directions(tmp_path, monkeypatch, side):
     monkeypatch.setattr(paper, "signals", lambda *_: [Signal(65, side, stop)])
     rows, _ = paper.track_a(store, data, int(frame.close_ms.iat[-1]))
     assert [r["direction"] for r in rows if r.get("action") == "enter"] == ["long" if side == 1 else "short"]
+
+
+def spot_response(state, tx="signature"):
+    outcome = {"chainKey": "solana", "tx": tx, "state": state}
+    if state == "confirmed":
+        outcome["delta"] = {
+            "nativeChange": {"symbol": "SOL", "address": None, "decimals": 9, "delta": "2000000000"},
+            "tokenChanges": [{"address": DEFAULT_QUOTE_ASSET.address, "decimals": 6, "delta": "-240000000"}],
+        }
+    return {"kind": "swap", "status": "sent", "outcome": outcome}
+
+
+@pytest.mark.parametrize("response", [
+    spot_response("held"), spot_response("reverted"),
+    {"kind": "swap", "status": "sent"},
+    {"kind": "swap", "report": {"decision": "sent"}},
+])
+def test_nonfills_are_never_booked_or_polled(live_case, response):
+    auth, order, approve = live_case
+    client = FakeWhaleMcpClient([response])
+    adapter = WhaleAdapter(client, mode="live", authorization=auth, approval=approve())
+    result = adapter.place_order(order)
+    assert result.qty == result.notional_usd == result.price == 0
+    assert adapter.reconcile_pending() == []
+    assert adapter.ledger.fills == []
+    assert len(client.calls) == 1
+
+
+@pytest.mark.parametrize("state", ["submitted", "delayed", "confirmed"])
+def test_reconcile_after_restart_only_reads_and_posts_once(live_case, state):
+    auth, order, approve = live_case
+    response = spot_response(state)
+    if state == "confirmed":
+        response["outcome"]["delta"]["tokenChanges"][0]["address"] = "unrelated"
+    if state == "delayed":
+        response = {"isError": True, "content": [{"type": "text", "text": json.dumps(response)}]}
+    first = WhaleAdapter(FakeWhaleMcpClient([response]), mode="live", authorization=auth, approval=approve())
+    assert first.place_order(order).qty == 0
+    assert first.ledger.fills == []
+
+    client = FakeWhaleMcpClient([spot_response("delayed"), spot_response("confirmed")], wrap_mcp=True)
+    restarted = WhaleAdapter(client, mode="live", authorization=auth, approval=approve("another"))
+    with pytest.raises(LiveExecutionRefused):
+        restarted.place_order(order)
+    assert restarted.reconcile_pending() == []
+    assert restarted.ledger.fills == []
+    fill, = restarted.reconcile_pending()
+    assert (fill.status, fill.qty, fill.notional_usd, fill.price) == ("confirmed", 2, 240, 120)
+    assert restarted.reconcile_pending() == []
+    assert restarted.ledger.fills == [fill]
+    restored = WhaleAdapter(client, authorization=auth)
+    assert restored.reconcile_pending() == []
+    assert restored.ledger.fills == [fill]
+    assert restored.ledger.balances["SOL"] == 2
+    assert client.calls == [("verify_tx", {"chainKey": "solana", "tx": "signature"})] * 2
+
+
+def test_confirmed_swap_uses_actual_changes(live_case):
+    auth, order, approve = live_case
+    client = FakeWhaleMcpClient([spot_response("confirmed")])
+    adapter = WhaleAdapter(client, mode="live", authorization=auth, approval=approve())
+    fill = adapter.place_order(order)
+    assert fill.price == 120
+    assert adapter.place_order(order) == fill
+    assert adapter.ledger.fills == [fill]
+    assert len(client.calls) == 1
+
+
+def test_verification_must_match_original_transaction_and_sender(live_case):
+    auth, order, approve = live_case
+    response = spot_response("submitted")
+    response["txs"] = [{"chainKey": "solana", "txHash": "signature", "from": "sender"}]
+    client = FakeWhaleMcpClient([
+        response,
+        spot_response("confirmed", "other"),
+        dict(spot_response("confirmed"), wallet="other"),
+        spot_response("reverted"),
+    ])
+    adapter = WhaleAdapter(client, mode="live", authorization=auth, approval=approve())
+    assert adapter.place_order(order).status == "submitted"
+    for _ in range(2):
+        with pytest.raises(ValueError, match="mismatched whale verification"):
+            adapter.reconcile_pending()
+    assert adapter.reconcile_pending() == []
+    assert adapter.place_order(order).status == "reverted"
+    assert adapter.reconcile_pending() == []
+    assert adapter.ledger.fills == []
+    assert client.calls[1:] == [
+        ("verify_tx", {"chainKey": "solana", "tx": "signature", "address": "sender"})
+    ] * 3
+
+
+def test_restart_recovers_confirmation_before_ledger_update(live_case, monkeypatch):
+    auth, order, approve = live_case
+    client = FakeWhaleMcpClient([spot_response("confirmed")])
+    adapter = WhaleAdapter(client, mode="live", authorization=auth, approval=approve())
+
+    def interrupt(*args):
+        raise InterruptedError
+
+    monkeypatch.setattr(adapter.ledger, "record_fill", interrupt)
+    with pytest.raises(InterruptedError):
+        adapter.place_order(order)
+    restarted = WhaleAdapter(client, authorization=auth)
+    restarted.reconcile_pending()
+    restarted.reconcile_pending()
+    assert len(restarted.ledger.fills) == 1
+    assert restarted.ledger.fills[0].price == 120
+    assert len(client.calls) == 1

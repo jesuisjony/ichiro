@@ -1,10 +1,12 @@
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import json
 import math
 from pathlib import Path
 import re
 from typing import Protocol, runtime_checkable
 
+from ichiro import spot
+from ichiro.deltas import SOL_MINT, confirmed_amounts
 from ichiro.authorization import Approval, LiveAuthorization, LiveExecutionRefused
 from ichiro.rules import Signal
 from ichiro.sim import Simulator
@@ -44,7 +46,7 @@ DEFAULT_ASSETS = {
     "SOL": Asset(
         "solana",
         SOLANA_CHAIN,
-        "So11111111111111111111111111111111111111112",
+        SOL_MINT,
         "SOL",
         9,
     ),
@@ -325,7 +327,7 @@ class SimulatorAdapter:
         ]
 
 
-def _unwrap_whale_response(response):
+def _unwrap_whale_response(response, *, live=False):
     is_error = response.get("isError") if isinstance(response, dict) else getattr(response, "isError", False)
     content = response.get("content") if isinstance(response, dict) else getattr(response, "content", None)
     if isinstance(content, list):
@@ -335,6 +337,14 @@ def _unwrap_whale_response(response):
             item_text = item.get("text") if isinstance(item, dict) else getattr(item, "text", None)
             if item_type == "text" and isinstance(item_text, str):
                 texts.append(item_text)
+        if is_error and live and texts:
+            try:
+                error = json.loads(texts[0])
+            except json.JSONDecodeError:
+                error = None
+            outcome = error.get("outcome") if isinstance(error, dict) else None
+            if isinstance(outcome, dict) and outcome.get("state") == "delayed":
+                return {"kind": "swap", "outcome": outcome}
         if is_error:
             raise RuntimeError(f"whale tool error: {' '.join(texts) or 'unknown error'}")
         if texts:
@@ -356,7 +366,7 @@ def _invoke_whale(client, payload):
         raw = client("swap", payload)
     else:
         raise TypeError("whale client must provide call_tool, swap, or be callable")
-    return _unwrap_whale_response(raw)
+    return _unwrap_whale_response(raw, live=payload["mode"] == "live")
 
 
 def _parse_nonneg_int(raw, label):
@@ -385,6 +395,7 @@ class WhaleAdapter:
         self.authorization = authorization
         self.approval = approval
         self._live_request = None
+        self._live_result = None
         self.assets = dict(DEFAULT_ASSETS if assets is None else assets)
         self.quote_asset = quote_asset
         self.ledger = PaperLedger(quote_symbol=quote_asset.symbol) if ledger is None else ledger
@@ -438,6 +449,88 @@ class WhaleAdapter:
             payload["notionalUsd"] = float(order.notional_usd)
         return payload, sell_asset, buy_asset
 
+    def _book(self, request, fill):
+        self.ledger.record_fill(fill, request["stop"], request["base"]["symbol"])
+
+    def _resolve(self, key, request, outcome):
+        state = outcome["state"]
+        path = self.authorization.database
+        market, side, timestamp = request["market"], request["side"], request["timestamp"]
+        amounts = confirmed_amounts(outcome, Asset(**request["base"]), Asset(**request["quote"]), side)
+        if amounts:
+            qty, notional = amounts
+            fill = Fill(market, side, notional / qty, qty, notional, timestamp, "live", state, key)
+            if spot.settle(path, key, outcome["tx"], asdict(fill)):
+                self._book(request, fill)
+                return fill
+            state = "delayed"
+        if state == "reverted":
+            spot.settle(path, key, outcome["tx"], None)
+        if state == "confirmed":
+            state = "delayed"
+        return Fill(market, side, 0, 0, 0, timestamp, "live", state, key)
+
+    def reconcile_pending(self):
+        posted = []
+        for row in spot.orders(self.authorization.database):
+            key = row["order_key"]
+            request = json.loads(row["request"])
+            if row["fill"]:
+                self._book(request, Fill(**json.loads(row["fill"])))
+                continue
+            lookup = {"chainKey": row["chain"], "tx": row["tx"]}
+            if row["sender"]:
+                lookup["address"] = row["sender"]
+            response = _unwrap_whale_response(self.client.call_tool("verify_tx", lookup))
+            outcome = response.get("outcome") if isinstance(response, dict) else None
+            if (not isinstance(outcome, dict) or outcome.get("chainKey") != row["chain"]
+                    or outcome.get("tx") != row["tx"]
+                    or outcome.get("state") not in ("confirmed", "reverted", "delayed")
+                    or (row["sender"] and response.get("wallet", row["sender"]) != row["sender"])):
+                raise ValueError("mismatched whale verification")
+            fill = self._resolve(key, request, outcome)
+            if self._live_result and self._live_result.idempotency_key == key:
+                self._live_result = fill
+            if fill.status == "confirmed":
+                posted.append(fill)
+        return posted
+
+    def _live_swap(self, order, payload, key):
+        path = self.authorization.database
+        request = dict(market=order.market, side=order.side, timestamp=order.ts_ms, stop=order.signal.stop,
+                       base=asdict(self.assets[order.market]), quote=asdict(self.quote_asset))
+        self.authorization.consume(self.approval, payload, request=request)
+        try:
+            response = _invoke_whale(self.client, payload)
+        except TimeoutError:
+            spot.release(path, key)
+            raise
+        if not isinstance(response, dict) or response.get("kind") != "swap":
+            raise ValueError("unexpected whale swap response")
+        outcome = response.get("outcome")
+        if outcome is None:
+            report = response.get("report", response)
+            status = report.get("decision", response.get("status"))
+            if status in ("signed", "skipped", "held"):
+                spot.release(path, key)
+            else:
+                status = "unverified"
+            return Fill(order.market, order.side, 0, 0, 0, order.ts_ms, "live", status, key, report.get("reason"))
+        if not isinstance(outcome, dict) or outcome.get("state") not in (
+            "held", "submitted", "delayed", "confirmed", "reverted"
+        ):
+            raise ValueError("invalid whale outcome")
+        chain, tx = outcome.get("chainKey"), outcome.get("tx")
+        if chain != request["base"]["chain_key"] or not isinstance(tx, str) or not tx.strip():
+            raise ValueError("invalid whale transaction")
+        if outcome["state"] == "held":
+            spot.release(path, key)
+        else:
+            sender = next((item.get("from") for item in response.get("txs", [])
+                           if item.get("txHash") == tx and item.get("chainKey") == chain), None)
+            spot.track(path, key, chain, tx, sender)
+        return self._resolve(key, request, outcome)
+
     def place_order(self, order: OrderRequest, mode=None) -> Fill:
         effective_mode = self.mode if mode is None else mode
         if effective_mode not in ("paper", "live"):
@@ -457,12 +550,14 @@ class WhaleAdapter:
         payload, sell_asset, buy_asset = self._swap_payload(order, effective_mode, key)
         if effective_mode == "live":
             request = (authorization, approval, order, payload)
+            if self._live_request == request:
+                return prior or self._live_result
             if prior is not None:
-                if prior.mode == "live" and self._live_request == request:
-                    return prior
                 raise LiveExecutionRefused("conflicting live request")
-            authorization.consume(approval, payload)
+            result = self._live_swap(order, payload, key)
+            self._live_result = result
             self._live_request = request
+            return result
         if effective_mode == "paper" and order.side == -1:
             owned = self.ledger.balances.get(sell_asset.symbol, 0)
             if int(payload["sellAmount"]) > round(owned * 10 ** sell_asset.decimals):
@@ -471,25 +566,6 @@ class WhaleAdapter:
         response = _invoke_whale(self.client, payload)
         if not isinstance(response, dict) or response.get("kind") != "swap":
             raise ValueError(f"unexpected whale response: {response!r}")
-        if effective_mode == "live" and isinstance(response.get("report"), dict):
-            report = response["report"]
-            decision = report.get("decision", "skipped")
-            fill = Fill(
-                market=order.market,
-                side=order.side,
-                price=order.price,
-                qty=0.0 if decision == "skipped" else order.notional_usd / order.price,
-                notional_usd=0.0 if decision == "skipped" else float(order.notional_usd),
-                ts_ms=order.ts_ms,
-                mode=effective_mode,
-                status=decision,
-                idempotency_key=key,
-                reason=report.get("reason"),
-            )
-            if decision != "skipped":
-                self.ledger.fills.append(fill)
-                self.ledger.fills_by_key[key] = fill
-            return fill
         status = response.get("status")
         if status == "skipped":
             return Fill(
@@ -504,22 +580,6 @@ class WhaleAdapter:
                 idempotency_key=key,
                 reason=response.get("reason"),
             )
-        if effective_mode == "live" and status in ("signed", "sent"):
-            fill = Fill(
-                market=order.market,
-                side=order.side,
-                price=order.price,
-                qty=order.notional_usd / order.price,
-                notional_usd=float(order.notional_usd),
-                ts_ms=order.ts_ms,
-                mode=effective_mode,
-                status=status,
-                idempotency_key=key,
-                reason=response.get("reason"),
-            )
-            self.ledger.fills.append(fill)
-            self.ledger.fills_by_key[key] = fill
-            return fill
         if status == "paper_fill":
             raw_fill = response.get("fill")
             if not isinstance(raw_fill, dict):

@@ -8,6 +8,8 @@ import time
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from ichiro import spot
+
 
 class LiveExecutionRefused(PermissionError):
     pass
@@ -38,7 +40,7 @@ class LiveAuthorization:
     owner: Ed25519PublicKey
     database: Path
 
-    def consume(self, approval: Approval, payload: dict) -> None:
+    def consume(self, approval: Approval, payload: dict, *, request: dict) -> None:
         if (
             not isinstance(approval, Approval)
             or not isinstance(self.owner, Ed25519PublicKey)
@@ -64,7 +66,8 @@ class LiveAuthorization:
                 if time.time() >= approval.expires_at:
                     raise LiveExecutionRefused("expired live approval")
                 db.execute("INSERT INTO consumed_tests (test_id) VALUES (?)", (approval.test_id,))
+                spot.reserve(db, payload["idempotencyKey"], request)
         except sqlite3.IntegrityError as exc:
-            raise LiveExecutionRefused("live test already consumed") from exc
+            raise LiveExecutionRefused("live test or order already reserved") from exc
         except (sqlite3.Error, ValueError) as exc:
             raise LiveExecutionRefused("live approval store unavailable") from exc
