@@ -2,7 +2,7 @@
 name = "ichiro"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["numpy>=2.5", "pandas>=3.0", "pyarrow>=26", "requests>=2.34"]
+dependencies = ["cryptography>=42", "numpy>=2.5", "pandas>=3.0", "pyarrow>=26", "requests>=2.34"]
 
 [project.optional-dependencies]
 dev = ["pytest>=9.2"]

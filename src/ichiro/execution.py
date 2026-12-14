@@ -5,15 +5,12 @@ from pathlib import Path
 import re
 from typing import Protocol, runtime_checkable
 
+from ichiro.authorization import Approval, LiveAuthorization, LiveExecutionRefused
 from ichiro.rules import Signal
 from ichiro.sim import Simulator
 
 CAPITAL_AUTH_RE = re.compile(r"^\d{4}-capital-authorization\.md$")
 DEFAULT_DECISIONS_DIR = Path(__file__).resolve().parents[2] / "decisions"
-
-
-class LiveExecutionRefused(PermissionError):
-    pass
 
 
 @dataclass(frozen=True)
@@ -128,13 +125,6 @@ def has_capital_authorization(decisions_dir=DEFAULT_DECISIONS_DIR):
     if not root.is_dir():
         return False
     return any(p.is_file() and CAPITAL_AUTH_RE.match(p.name) for p in root.iterdir())
-
-
-def require_live_authorization(decisions_dir=DEFAULT_DECISIONS_DIR):
-    if not has_capital_authorization(decisions_dir):
-        raise LiveExecutionRefused(
-            f"live execution refused: no decisions/NNNN-capital-authorization.md in {decisions_dir}"
-        )
 
 
 class PaperLedger:
@@ -384,12 +374,17 @@ class WhaleAdapter:
         assets=None,
         quote_asset=DEFAULT_QUOTE_ASSET,
         ledger=None,
+        *,
+        authorization: LiveAuthorization | None = None,
+        approval: Approval | None = None,
     ):
         if mode not in ("paper", "live"):
             raise ValueError(f"unsupported execution mode: {mode!r}")
         self.client = client
         self.mode = mode
-        self.decisions_dir = Path(decisions_dir)
+        self.authorization = authorization
+        self.approval = approval
+        self._live_request = None
         self.assets = dict(DEFAULT_ASSETS if assets is None else assets)
         self.quote_asset = quote_asset
         self.ledger = PaperLedger(quote_symbol=quote_asset.symbol) if ledger is None else ledger
@@ -447,16 +442,27 @@ class WhaleAdapter:
         effective_mode = self.mode if mode is None else mode
         if effective_mode not in ("paper", "live"):
             raise ValueError(f"unsupported execution mode: {effective_mode!r}")
-        if effective_mode == "live":
-            require_live_authorization(self.decisions_dir)
+        authorization, approval = self.authorization, self.approval
+        if effective_mode == "live" and (
+            not isinstance(authorization, LiveAuthorization) or not isinstance(approval, Approval)
+        ):
+            raise LiveExecutionRefused("live approval required")
         key = self._idempotency_key(order)
         if effective_mode == "paper" and (reason := self.paper_skip_reason(order.market)):
             return Fill(order.market, order.side, order.price, 0, 0, order.ts_ms, "paper", "skipped", key, reason)
         self._validate_order(order)
         prior = self.ledger.fill_for(key)
-        if prior is not None:
+        if effective_mode == "paper" and prior is not None:
             return prior
         payload, sell_asset, buy_asset = self._swap_payload(order, effective_mode, key)
+        if effective_mode == "live":
+            request = (authorization, approval, order, payload)
+            if prior is not None:
+                if prior.mode == "live" and self._live_request == request:
+                    return prior
+                raise LiveExecutionRefused("conflicting live request")
+            authorization.consume(approval, payload)
+            self._live_request = request
         if effective_mode == "paper" and order.side == -1:
             owned = self.ledger.balances.get(sell_asset.symbol, 0)
             if int(payload["sellAmount"]) > round(owned * 10 ** sell_asset.decimals):

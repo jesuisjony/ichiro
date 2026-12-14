@@ -1,11 +1,18 @@
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 import json
+import multiprocessing
 from pathlib import Path
+from threading import Barrier
+import time
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 import numpy as np
 import pandas as pd
 import pytest
 
 from ichiro import paper
+from ichiro.authorization import Approval, LiveAuthorization, approval_message
 from ichiro.execution import (
     DEFAULT_ASSETS,
     DEFAULT_QUOTE_ASSET,
@@ -341,7 +348,125 @@ def test_whale_adapter_refuses_live_without_authorization_file(tmp_path, monkeyp
     assert not has_capital_authorization()
 
 
-def test_whale_adapter_checks_exact_authorization_filename_and_live_response(tmp_path):
+@pytest.fixture
+def live_case(tmp_path):
+    signer = Ed25519PrivateKey.generate()
+    auth = LiveAuthorization("reviewed-run", signer.public_key(), tmp_path / "used.sqlite")
+    order = OrderRequest("SOL", 1, Signal(1, 1, 95.0), 500.0, 100.0, 1_000, setup="S3")
+    payload = {
+        "mode": "live",
+        "idempotencyKey": "S3:SOL:1000:1",
+        "sell": DEFAULT_QUOTE_ASSET.to_whale(),
+        "buy": DEFAULT_ASSETS["SOL"].to_whale(),
+        "sellAmount": "500000000",
+        "slippageBps": 50,
+        "notionalUsd": 500.0,
+    }
+
+    def approve(test_id="first", expires_at=None, strategy="ichiro"):
+        expiry = int(time.time()) + 300 if expires_at is None else expires_at
+        message = approval_message(auth.run_id, test_id, expiry, payload)
+        if strategy != "ichiro":
+            message = message.replace(b'"ichiro"', json.dumps(strategy).encode())
+        return Approval(test_id, expiry, signer.sign(message))
+
+    return auth, order, approve
+
+
+def test_live_rejects_unreviewed_requests_before_consumption(live_case):
+    auth, order, approve = live_case
+    client = FakeWhaleMcpClient([{"kind": "swap", "status": "signed"}])
+    approval = approve()
+    for config, token, request in [
+        (None, approval, order),
+        (replace(auth, database=auth.database.parent), approval, order),
+        (auth, None, order),
+        (replace(auth, run_id="other"), approval, order),
+        (replace(auth, owner=Ed25519PrivateKey.generate().public_key()), approval, order),
+        (auth, approve(strategy="fomo"), order),
+        (auth, approve(expires_at=int(time.time()) - 1), order),
+        (auth, replace(approval, expires_at=approval.expires_at + 1), order),
+        (auth, replace(approval, test_id="other"), order),
+        (auth, approval, replace(order, slippage_bps=10)),
+        (auth, approval, replace(order, market="BTC")),
+        (auth, approval, replace(order, notional_usd=100.0)),
+        (auth, approval, replace(order, idempotency_key="other")),
+    ]:
+        adapter = WhaleAdapter(client, authorization=config, approval=token)
+        with pytest.raises(LiveExecutionRefused):
+            adapter.place_order(request, mode="live")
+    assert client.calls == []
+    adapter = WhaleAdapter(client, authorization=auth, approval=approval)
+    assert adapter.place_order(order, mode="live").status == "signed"
+    with pytest.raises(LiveExecutionRefused):
+        adapter.place_order(replace(order, market="BTC"), mode="live")
+    assert len(client.calls) == 1
+
+
+def test_live_concurrent_retries(live_case):
+    auth, order, approve = live_case
+    approval = approve()
+    client = FakeWhaleMcpClient([{"kind": "swap", "status": "signed"}])
+    barrier = Barrier(8)
+
+    def attempt(_):
+        adapter = WhaleAdapter(client, mode="live", authorization=replace(auth), approval=approval)
+        barrier.wait(timeout=10)
+        try:
+            return adapter.place_order(order).status
+        except LiveExecutionRefused:
+            return "denied"
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(attempt, range(8)))
+    assert results.count("signed") == 1
+    assert results.count("denied") == 7
+    assert len(client.calls) == 1
+
+
+def _execute_in_process(run_id, owner_bytes, database, approval, order):
+    auth = LiveAuthorization(run_id, Ed25519PublicKey.from_public_bytes(owner_bytes), database)
+    client = FakeWhaleMcpClient([{"kind": "swap", "status": "signed"}])
+    adapter = WhaleAdapter(client, mode="live", authorization=auth, approval=approval)
+    assert adapter.place_order(order).status == "signed"
+
+
+def test_live_restart_denies_consumed_approval(live_case):
+    auth, order, approve = live_case
+    approval = approve()
+    process = multiprocessing.get_context("spawn").Process(
+        target=_execute_in_process,
+        args=(auth.run_id, auth.owner.public_bytes_raw(), auth.database, approval, order),
+    )
+    process.start()
+    process.join(timeout=30)
+    assert process.exitcode == 0
+    client = FakeWhaleMcpClient()
+    with pytest.raises(LiveExecutionRefused):
+        WhaleAdapter(client, mode="live", authorization=auth, approval=approval).place_order(order)
+    assert client.calls == []
+
+
+def test_live_timeout_spends_test_id_even_if_signed_again(live_case):
+    auth, order, approve = live_case
+
+    def timeout(payload):
+        raise TimeoutError
+
+    client = FakeWhaleMcpClient([timeout, {"kind": "swap", "status": "signed"}])
+    adapter = WhaleAdapter(client, mode="live", authorization=auth, approval=approve())
+    with pytest.raises(TimeoutError):
+        adapter.place_order(order)
+    retry = approve(expires_at=int(time.time()) + 600)
+    with pytest.raises(LiveExecutionRefused):
+        WhaleAdapter(client, mode="live", authorization=auth, approval=retry).place_order(order)
+    assert len(client.calls) == 1
+    fresh = WhaleAdapter(client, mode="live", authorization=auth, approval=approve("second"))
+    assert fresh.place_order(order).status == "signed"
+    assert len(client.calls) == 2
+
+
+def test_whale_adapter_checks_exact_authorization_filename_and_live_response(tmp_path, live_case):
     (tmp_path / "0001-repo-and-safety-posture.md").write_text("not a capital auth\n")
     (tmp_path / "0003-capital-authorization.md").mkdir()
     assert not has_capital_authorization(tmp_path)
@@ -351,7 +476,11 @@ def test_whale_adapter_checks_exact_authorization_filename_and_live_response(tmp
     assert has_capital_authorization(auth_dir)
     client = FakeWhaleMcpClient([{"kind": "swap", "status": "signed", "reason": "broadcast off"}])
     adapter = WhaleAdapter(client, mode="live", decisions_dir=auth_dir)
-    order = OrderRequest("SOL", 1, Signal(1, 1, 95.0), 500.0, 100.0, 1_000, setup="S3")
+    auth, order, approve = live_case
+    with pytest.raises(LiveExecutionRefused):
+        adapter.place_order(order)
+    assert client.calls == []
+    adapter = WhaleAdapter(client, mode="live", decisions_dir=auth_dir, authorization=auth, approval=approve())
     fill = adapter.place_order(order)
     assert fill.status == "signed"
     assert fill.mode == "live"
