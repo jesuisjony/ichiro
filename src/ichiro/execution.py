@@ -165,32 +165,34 @@ class PaperLedger:
     def total_equity(self, marks):
         return self.equity + self.unrealized_pnl(marks)
 
-    def record_fill(self, order, fill, sell_symbol, sell_qty, buy_symbol, buy_qty):
-        self.balances[sell_symbol] = self.balances.get(sell_symbol, 0.0) - sell_qty
-        self.balances[buy_symbol] = self.balances.get(buy_symbol, 0.0) + buy_qty
+    def record_fill(self, fill, stop, base_symbol):
+        if fill.idempotency_key and self.fill_for(fill.idempotency_key):
+            return
+        self.balances[self.quote_symbol] -= fill.side * fill.notional_usd
+        self.balances[base_symbol] = self.balances.get(base_symbol, 0.0) + fill.side * fill.qty
         self.fills.append(fill)
         if fill.idempotency_key:
             self.fills_by_key[fill.idempotency_key] = fill
-        existing = self.positions.get(order.market)
+        existing = self.positions.get(fill.market)
         if existing is None:
             lev = fill.notional_usd / self.equity if self.equity > 0 else 0.0
-            self.positions[order.market] = OpenPosition(
-                market=order.market,
-                side=order.side,
+            self.positions[fill.market] = OpenPosition(
+                market=fill.market,
+                side=fill.side,
                 entry=fill.price,
-                stop=order.signal.stop,
+                stop=stop,
                 qty=fill.qty,
                 notional=fill.notional_usd,
-                entry_ms=order.ts_ms,
+                entry_ms=fill.ts_ms,
                 leverage=lev,
             )
             return
-        if existing.side == order.side:
+        if existing.side == fill.side:
             new_qty = existing.qty + fill.qty
             existing.entry = (existing.entry * existing.qty + fill.price * fill.qty) / new_qty
             existing.qty = new_qty
             existing.notional += fill.notional_usd
-            existing.stop = order.signal.stop
+            existing.stop = stop
             existing.leverage = existing.notional / self.equity if self.equity > 0 else 0.0
             return
         closed_qty = min(existing.qty, fill.qty)
@@ -203,7 +205,7 @@ class PaperLedger:
             "exit": fill.price,
             "qty": closed_qty,
             "entry_ms": existing.entry_ms,
-            "exit_ms": order.ts_ms,
+            "exit_ms": fill.ts_ms,
             "pnl": pnl,
         })
         rem_existing = existing.qty - closed_qty
@@ -215,18 +217,18 @@ class PaperLedger:
         elif rem_fill > 1e-12:
             notional = rem_fill * fill.price
             lev = notional / self.equity if self.equity > 0 else 0.0
-            self.positions[order.market] = OpenPosition(
-                market=order.market,
-                side=order.side,
+            self.positions[fill.market] = OpenPosition(
+                market=fill.market,
+                side=fill.side,
                 entry=fill.price,
-                stop=order.signal.stop,
+                stop=stop,
                 qty=rem_fill,
                 notional=notional,
-                entry_ms=order.ts_ms,
+                entry_ms=fill.ts_ms,
                 leverage=lev,
             )
         else:
-            del self.positions[order.market]
+            del self.positions[fill.market]
 
 
 class SimulatorAdapter:
@@ -396,6 +398,13 @@ class WhaleAdapter:
     def equity(self):
         return self.ledger.equity
 
+    def paper_skip_reason(self, market):
+        base = self.assets.get(market)
+        if (base is None or base == self.quote_asset or base != DEFAULT_ASSETS.get(market)
+                or self.quote_asset != DEFAULT_QUOTE_ASSET):
+            return "unsupported_market"
+        return None
+
     def _validate_order(self, order):
         if order.side not in (1, -1):
             raise ValueError(f"side must be 1 or -1, got {order.side!r}")
@@ -440,12 +449,19 @@ class WhaleAdapter:
             raise ValueError(f"unsupported execution mode: {effective_mode!r}")
         if effective_mode == "live":
             require_live_authorization(self.decisions_dir)
-        self._validate_order(order)
         key = self._idempotency_key(order)
+        if effective_mode == "paper" and (reason := self.paper_skip_reason(order.market)):
+            return Fill(order.market, order.side, order.price, 0, 0, order.ts_ms, "paper", "skipped", key, reason)
+        self._validate_order(order)
         prior = self.ledger.fill_for(key)
         if prior is not None:
             return prior
         payload, sell_asset, buy_asset = self._swap_payload(order, effective_mode, key)
+        if effective_mode == "paper" and order.side == -1:
+            owned = self.ledger.balances.get(sell_asset.symbol, 0)
+            if int(payload["sellAmount"]) > round(owned * 10 ** sell_asset.decimals):
+                return Fill(order.market, order.side, order.price, 0, 0, order.ts_ms,
+                            "paper", "skipped", key, "insufficient_spot_inventory")
         response = _invoke_whale(self.client, payload)
         if not isinstance(response, dict) or response.get("kind") != "swap":
             raise ValueError(f"unexpected whale response: {response!r}")
@@ -526,6 +542,13 @@ class WhaleAdapter:
                     buy_amount="0",
                     quoted_amount=str(quoted_raw),
                 )
+            if effective_mode == "paper" and (
+                raw_fill.get("chainKey") != sell_asset.chain_key
+                or raw_fill["sell"].get("address") != sell_asset.address
+                or raw_fill["buy"].get("address") != buy_asset.address
+                or str(sell_raw) != payload["sellAmount"]
+            ):
+                raise ValueError("whale fill does not match requested swap")
             sell_qty = sell_raw / (10 ** sell_asset.decimals)
             buy_qty = buy_raw / (10 ** buy_asset.decimals)
             if order.side == 1:
@@ -554,7 +577,7 @@ class WhaleAdapter:
                 buy_amount=str(buy_raw),
                 quoted_amount=str(quoted_raw),
             )
-            self.ledger.record_fill(order, fill, sell_asset.symbol, sell_qty, buy_asset.symbol, buy_qty)
+            self.ledger.record_fill(fill, order.signal.stop, self.assets[fill.market].symbol)
             return fill
         raise ValueError(f"unsupported whale swap status: {status!r}")
 
