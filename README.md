@@ -47,3 +47,15 @@ Set `WHALE_MCP_COMMAND` to the local whale stdio command, for example `node /pat
 `python -m ichiro.paper run` and `once` use whale paper swaps for eligible spot entries on the latest closed bar. Short entries, including Track B, require derivatives and are skipped. Historical replay uses the simulator for both directions.
 
 Keep the journal with the paper state when restarting. Ichiro restores each track's fills and balances from its journal. Use a separate root for historical replay.
+
+## Review a paper week
+
+Run `python -m ichiro.paper readiness --track A-S1-H4 --root PAPER_ROOT` with the candidate track and its forward paper directory. The report covers the last seven complete UTC days. It checks daily decisions, duplicate events, review gaps and unmatched records. It requires a reviewed outcome and shows performance for Jhonny to assess. Passing only means you can ask Jhonny for separate approval. The command never starts trading.
+
+The rehearsal saves a checkpoint in a temporary directory, reopens it, retries the saved events and verifies that the remaining events appear exactly once. It leaves the running process and its files alone.
+
+### Stop and recover the paper runner
+
+1. After the runner prints a completed cycle, press Ctrl+C during the interval. Confirm the process has exited.
+2. Keep `journal/` and `state/` together under the same root. Run `python -m ichiro.journal validate --root PAPER_ROOT` and `python -m ichiro.paper status --root PAPER_ROOT`. If validation fails or the saved cycle is missing, stay stopped and reconcile the records.
+3. To resume paper trading, start a single `python -m ichiro.paper run --root PAPER_ROOT` process. Check the next completed cycle and validate the journal again.

@@ -312,12 +312,18 @@ def status(root):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["run", "status", "once", "report"])
+    ap.add_argument("command", choices=["run", "status", "once", "report", "readiness"])
     ap.add_argument("--root", default=".")
     ap.add_argument("--interval", type=int, default=60)
     ap.add_argument("--backtest")
+    ap.add_argument("--track", choices=[*TRACK_A, "B-upbit-open-short"])
     A = ap.parse_args()
-    if A.command == "report":
+    if A.command == "readiness":
+        from ichiro import report
+        if not A.track:
+            ap.error("readiness requires --track")
+        print(report.render_readiness(report.readiness(A.track, report.load_journal(A.root), now_ms())))
+    elif A.command == "report":
         from ichiro import report
         found = sorted(Path("strategies/backtests/v0.1").glob("*/summary.json"))
         path = A.backtest or (found[-1] if found else ap.error("no backtest summary found, pass --backtest"))

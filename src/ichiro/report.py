@@ -1,11 +1,13 @@
 import json
 import math
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ichiro import trackb
 from ichiro.backtest import bootstrap_ci
-from ichiro.paper import FRAME_MS, LABEL, TRACK_A, iso
+from ichiro.paper import FRAME_MS, LABEL, TRACK_A, Store, iso
 from ichiro.rules import SETUPS
 
 REGISTRY = {
@@ -114,3 +116,78 @@ def render(reports):
     out.append(f"gaps: {len(found)}")
     out += [f"  {track} {m} entry {iso(ms)} UTC" for track, m, ms in found]
     return "\n".join(out)
+
+
+def rehearse_stop(rows):
+    if len(rows) < 2 or any(row.get("mode") != "paper" for row in rows):
+        return False
+    ordered = sorted(rows, key=lambda row: row["ts_ms"])
+    ids = [row["id"] for row in ordered]
+    if len(set(ids)) != len(ids):
+        return False
+    checkpoint = ordered[:len(ordered) // 2]
+    with TemporaryDirectory() as root:
+        store = Store(root)
+        store.write(checkpoint)
+        store.save()
+        recovered = Store(root)
+        if recovered.write(checkpoint) != 0:
+            return False
+        recovered.write(ordered[len(checkpoint):])
+        recovered.save()
+        return [row["id"] for row in load_journal(root)] == ids
+
+
+@dataclass(frozen=True)
+class ReadinessReport:
+    week_start: str
+    summary: TrackReport
+    decisions: int
+    missing_days: tuple[str, ...]
+    duplicates: tuple[str, ...]
+    unmatched: tuple[str, ...]
+    recovered: bool
+
+    @property
+    def can_request_approval(self):
+        return (self.recovered and self.summary.n > 0 and not self.missing_days
+                and not self.duplicates and not self.unmatched and not self.summary.gaps)
+
+
+def readiness(track, rows, as_of_ms):
+    day = 24 * FRAME_MS["1h"]
+    end = as_of_ms - as_of_ms % day
+    start = end - 7 * day
+    paper = [r for r in rows if r["track"] == track and r.get("mode") == "paper" and r["ts_ms"] < end]
+    week = [r for r in paper if r["ts_ms"] >= start]
+    counts = Counter(r["id"] for r in week)
+    duplicates = tuple(sorted(key for key, n in counts.items() if n > 1))
+    unique = list({r["id"]: r for r in week}.values())
+    decisions = [r for r in unique if r["event"] == "decision"]
+    days = {r["ts_ms"] // day for r in decisions}
+    missing = tuple(iso(ms)[:10] for ms in range(start, end, day) if ms // day not in days)
+    due = REGISTRY[track][2]
+    prior = [r for r in paper if start - due <= r["ts_ms"] < start]
+    closed = {link(r) for r in prior if r["event"] == "review" or r.get("action") == "skip"}
+    carry = [r for r in prior if r.get("action") == "enter" and link(r) not in closed]
+    entries = {link(r): r["ts_ms"] for r in paper if r.get("action") == "enter"}
+    reviews = [r for r in unique if r["event"] == "review"]
+    matched = [r for r in reviews if entries.get(link(r), end) <= r["ts_ms"]]
+    resolved = {link(r) for r in matched} | {link(r) for r in decisions if r["action"] == "skip"}
+    unmatched = {link(r) for r in decisions if r["action"] == "enter"} - resolved
+    unmatched.update({link(r) for r in reviews} - {link(r) for r in matched})
+    summary = track_report(track, carry + decisions + matched, {}, end)
+    return ReadinessReport(iso(start)[:10], summary, len(decisions),
+                           missing, duplicates, tuple(sorted(unmatched)), rehearse_stop(week))
+
+
+def render_readiness(result):
+    lines = [f"Paper week starting {result.week_start} UTC, decisions {result.decisions}",
+             render([result.summary]),
+             "Reviewed entries: " + str(result.summary.n),
+             "Missing days: " + (", ".join(result.missing_days) or "none"),
+             "Duplicate events: " + (", ".join(result.duplicates) or "none"),
+             "Unmatched decisions or reviews: " + (", ".join(result.unmatched) or "none"),
+             "Journal stop and recovery rehearsal: " + ("passed" if result.recovered else "unproven"),
+             "May request Jhonny's separate approval only." if result.can_request_approval else "Request blocked."]
+    return "\n".join(lines)
