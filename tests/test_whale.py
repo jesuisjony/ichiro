@@ -74,3 +74,12 @@ def test_hosted_gateway_is_refused_before_startup(fake_mcp):
         with WhaleClient() as client, pytest.raises(ValueError, match="local whale"):
             client.call_tool("swap", {"mode": "paper"})
     assert not fake_mcp.exists()
+
+
+def test_stdio_verification_is_read_only(fake_mcp):
+    lookup = {"chainKey": "solana", "tx": "signature"}
+    with WhaleClient() as client:
+        client.call_tool("verify_tx", lookup)
+    assert json.loads(fake_mcp.read_text().splitlines()[-1])["params"] == {
+        "name": "verify_tx", "arguments": lookup,
+    }
