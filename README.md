@@ -39,3 +39,11 @@ Safety: `RESEARCH_AND_PAPER_ONLY_HUMAN_GATED`. Research, backtests, alerts and p
 ## Workflow
 
 Branch names match [`policy/branch-name.regex`](policy/branch-name.regex). Run `./scripts/verify.sh` before you push. CI runs the same script as the `verify / verify` check. Pull requests open ready, not as drafts, with `## Why`, `## What changed`, and `## How to test`, and merge by squash through auto-merge (`gh pr merge --auto --squash`). See [AGENTS.md](AGENTS.md) for the full rules.
+
+## Forward paper execution
+
+Set `WHALE_MCP_COMMAND` to the local whale stdio command, for example `node /path/to/whale/dist/src/mcp-server.js`. The default is `node dist/src/mcp-server.js` relative to the working directory. The command runs without a shell.
+
+`python -m ichiro.paper run` and `once` use whale paper swaps for eligible spot entries on the latest closed bar. Short entries, including Track B, require derivatives and are skipped. Historical replay uses the simulator for both directions.
+
+Keep the journal with the paper state when restarting. Ichiro restores each track's fills and balances from its journal. Use a separate root for historical replay.

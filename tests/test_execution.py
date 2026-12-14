@@ -377,3 +377,98 @@ def test_whale_adapter_rejects_invalid_mode_and_bad_responses():
         adapter.place_order(order)
     with pytest.raises(RuntimeError, match="no quote provider"):
         adapter.place_order(order)
+
+
+@pytest.mark.parametrize("market,side,reason", [
+    ("UNKNOWN", 1, "unsupported_market"),
+    ("USDC", 1, "unsupported_market"),
+    ("SOL", -1, "insufficient_spot_inventory"),
+])
+def test_ineligible_paper_order_never_calls_whale(market, side, reason):
+    client = FakeWhaleMcpClient()
+    adapter = WhaleAdapter(client)
+    fill = adapter.place_order(OrderRequest(market, side, Signal(1, side, 95), 100, 100, 1))
+    assert (fill.status, fill.reason) == ("skipped", reason)
+    assert not client.calls
+    assert not adapter.ledger.fills
+
+
+def test_mismatched_paper_asset_never_reaches_whale():
+    client = FakeWhaleMcpClient()
+    adapter = WhaleAdapter(client, assets={"SOL": DEFAULT_ASSETS["ETH"]})
+    fill = adapter.place_order(OrderRequest("SOL", 1, Signal(1, 1, 95), 100, 100, 1))
+    assert fill.reason == "unsupported_market"
+    assert not client.calls
+
+
+@pytest.mark.parametrize("elapsed", [3 * 3_600_000, 60_000])
+def test_forward_once_recovers_fill_before_cycle_save(tmp_path, monkeypatch, elapsed):
+    from contextlib import nullcontext
+    import sys
+
+    data = synthetic_data()
+    data["UNKNOWN"] = data.pop("ETH")
+    t = int(data["SOL"]["1h"]["close_ms"].iat[-1])
+    store = paper.Store(tmp_path)
+    store.state.update(start_ms=t - elapsed, costs={m: 0.0005 for m in data},
+                       upbit_known=[], trackb_events=[])
+    store.save()
+    client = FakeWhaleMcpClient(wrap_mcp=True)
+    monkeypatch.setattr(sys, "argv", ["paper", "once", "--root", str(tmp_path)])
+    monkeypatch.setattr(paper, "WhaleClient", lambda: nullcontext(client))
+    monkeypatch.setattr(paper, "now_ms", lambda: t)
+    monkeypatch.setattr(paper, "market_frames", lambda *_: data)
+    monkeypatch.setattr(paper, "TRACK_A", {"A-S3-H4": ("S3", True)})
+    monkeypatch.setattr(paper.phoenix, "markets", lambda: ["SOL"])
+    monkeypatch.setattr(paper.phoenix, "book", lambda _: {"bid_depth_1pct_usd": 1e9})
+    def interrupt_cycle(*args, **kwargs):
+        raise RuntimeError("interrupted before save")
+
+    monkeypatch.setattr(paper.requests, "get", interrupt_cycle)
+
+    def signals(name, frame, h4):
+        side = -1 if frame is data["BTC"]["1h"] else 1
+        return [Signal(i, side, float(frame.close.iat[i]) * (1 - side * 0.05))
+                for i in (len(frame) - 2, len(frame) - 1)]
+
+    monkeypatch.setattr(paper, "signals", signals)
+    with pytest.raises(RuntimeError, match="interrupted before save"):
+        paper.main()
+    assert len(client.calls) == 1
+    assert client.calls[0][1]["idempotencyKey"] == f"A-S3-H4:SOL:{t}:1"
+    assert client.calls[0][1]["mode"] == "paper"
+
+    class Listings:
+        def json(self):
+            return [{"market": "KRW-SOL"}]
+
+    monkeypatch.setattr(paper.requests, "get", lambda *a, **kw: Listings())
+    paper.main()
+    paper.main()
+    rows = [row for _, row in paper.journal.read(paper.journal.files(tmp_path))]
+    assert len(client.calls) == 1
+    assert len([r for r in rows if r["action"] == "enter"]) == 1
+    assert {(r["market"], r["reason"]) for r in rows if r["action"] == "skip"} == {
+        ("BTC", "short_requires_derivatives"), ("UNKNOWN", "unsupported_market"),
+        ("SOL", "short_requires_derivatives"),
+    }
+    restarted = paper.Store(tmp_path)
+    assert restarted.state["last_cycle"]["new_rows"] == 0
+    ledger = paper.ForwardPaper(restarted, client).adapters["A-S3-H4"].ledger
+    assert len(ledger.fills) == 1
+    assert ledger.balances["SOL"] == ledger.positions["SOL"].qty == ledger.fills[0].qty
+    assert ledger.balances["USDC"] == ledger.initial_equity - ledger.fills[0].notional_usd
+
+
+@pytest.mark.parametrize("side", [1, -1])
+def test_historical_replay_accepts_both_directions(tmp_path, monkeypatch, side):
+    data = {"SOL": synthetic_data()["SOL"]}
+    frame = data["SOL"]["1h"]
+    store = paper.Store(tmp_path)
+    store.state.update(start_ms=int(frame.time_ms.iat[60]), costs={"SOL": 0.0005})
+    monkeypatch.setattr(paper, "TRACK_A", {"A-S3-H4": ("S3", True)})
+    monkeypatch.setattr(paper, "WhaleClient", lambda: pytest.fail("replay started whale"))
+    stop = float(frame.close.iat[65]) * (1 - side * 0.05)
+    monkeypatch.setattr(paper, "signals", lambda *_: [Signal(65, side, stop)])
+    rows, _ = paper.track_a(store, data, int(frame.close_ms.iat[-1]))
+    assert [r["direction"] for r in rows if r.get("action") == "enter"] == ["long" if side == 1 else "short"]

@@ -1,6 +1,7 @@
 import argparse
 import json
 import time
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -10,9 +11,10 @@ import requests
 
 from ichiro import journal, phoenix, trackb
 from ichiro.backtest import cost_side
-from ichiro.execution import OrderRequest, SimulatorAdapter
+from ichiro.execution import DEFAULT_ASSETS, Fill, OrderRequest, SimulatorAdapter, WhaleAdapter
 from ichiro.features import hourly, quarter_hourly
 from ichiro.rules import SETUPS, signals, size
+from ichiro.whale import WhaleClient
 
 MARKETS = ["SOL", "BTC", "ETH"]
 TRACK_A = {"A-S3-H4": ("S3", True), "A-S1-H4": ("S1", True)}
@@ -81,21 +83,49 @@ def market_frames(t, start_ms):
     return out
 
 
+class ForwardPaper:
+    def __init__(self, store, client):
+        self.adapters = {track: WhaleAdapter(client) for track in TRACK_A}
+        seen = store.written()
+        for _, row in journal.read(journal.files(store.root)):
+            if not row or row.get("mode") != "paper":
+                continue
+            if row["id"] not in seen:
+                store.state["written"].append(row["id"])
+                seen.add(row["id"])
+            if "paper_fill" in row:
+                fill = Fill(**row["paper_fill"])
+                ledger = self.adapters[row["track"]].ledger
+                ledger.record_fill(fill, row["invalidation"], DEFAULT_ASSETS[fill.market].symbol)
+
+
+def decision_row(track, name, d):
+    row = {"id": f"{track}:{d['market']}:{d['ms']}:{d['action']}", "event": "decision",
+           "ts_ms": d["ms"], "ts": iso(d["ms"]), "mode": "paper", "label": LABEL, "track": track,
+           "setup": name, "market": d["market"], "action": d["action"],
+           "direction": {1: "long", -1: "short"}.get(d.get("side")), "reason": d.get("reason"),
+           "invalidation": d.get("stop"), "risk_frac": 0.005, "strategy_version": "v0.1"}
+    if "fill" in d:
+        row["paper_fill"] = asdict(d["fill"])
+    return row
+
+
 def default_adapter(setup, frames, costs, funding):
     return SimulatorAdapter(setup, frames, costs, funding)
 
 
-def _execute_track(track, setup, frames, sigs, costs, adapter, start_ms, t, written=None):
+def _execute_track(track, setup, frames, sigs, costs, adapter, start_ms, t, written=None, store=None):
+    is_replay = hasattr(adapter, "on_bar")
     events = []
     for m, f in frames.items():
         sig_at = {s.i: s for s in sigs.get(m, [])}
         times = f["time_ms"].to_numpy()
-        for i in np.flatnonzero((times >= start_ms) & (times < t)):
+        indices = np.flatnonzero((times >= start_ms) & (times < t)) if is_replay else [len(f) - 1]
+        for i in indices:
             events.append((int(times[i]), m, int(i), sig_at.get(int(i))))
     events.sort(key=lambda e: (e[0], e[1]))
     decisions = []
     seen = written or set()
-    is_replay = hasattr(adapter, "on_bar")
     for bar_t, m, i, sig in events:
         if is_replay:
             adapter.on_bar(bar_t, m, i)
@@ -103,8 +133,17 @@ def _execute_track(track, setup, frames, sigs, costs, adapter, start_ms, t, writ
             continue
         row = frames[m].iloc[i]
         close_ms = int(row["close_ms"])
-        if not is_replay and f"{track}:{m}:{close_ms}:enter" in seen:
-            continue
+        if not is_replay:
+            if not start_ms < close_ms <= t:
+                continue
+            if any(f"{track}:{m}:{close_ms}:{action}" in seen for action in ("enter", "skip", "no_trade")):
+                continue
+            reason = adapter.paper_skip_reason(m) if isinstance(adapter, WhaleAdapter) else None
+            if sig.side == -1:
+                reason = "short_requires_derivatives"
+            if reason:
+                decisions.append({"ms": close_ms, "market": m, "action": "skip", "side": sig.side, "reason": reason})
+                continue
         close_px = float(row["close"])
         equity = getattr(adapter, "equity", 10_000.0)
         sz = size(equity, 0.005, close_px, sig.stop, costs[m], setup.leverage_cap)
@@ -128,26 +167,36 @@ def _execute_track(track, setup, frames, sigs, costs, adapter, start_ms, t, writ
             if fill.status == "skipped":
                 decisions.append({"ms": close_ms, "market": m, "action": "no_trade", "reason": fill.reason})
             else:
-                decisions.append({"ms": close_ms, "market": m, "action": "enter", "side": sig.side, "stop": sig.stop})
+                decision = {"ms": close_ms, "market": m, "action": "enter", "side": sig.side, "stop": sig.stop}
+                if fill.status == "paper_fill":
+                    decision["fill"] = fill
+                    if store is not None:
+                        store.write([decision_row(track, setup.name, decision)])
+                decisions.append(decision)
     all_decisions = adapter.decisions if hasattr(adapter, "decisions") else decisions
     trades = adapter.trades if hasattr(adapter, "trades") else []
     return trades, all_decisions
 
 
-def track_a(store, data, t, adapter_factory=default_adapter):
+def track_a(store, data, t, adapter_factory=default_adapter, *, forward=None):
     rows, status = [], {}
     for track, (name, h4) in TRACK_A.items():
         setup = SETUPS[name]
         frames = {m: d[setup.timeframe] for m, d in data.items()}
         stale = [m for m, f in frames.items() if int(f["close_ms"].iat[-1]) < t - 2 * FRAME_MS[setup.timeframe]]
         sigs = {m: ([] if m in stale else signals(name, f, h4)) for m, f in frames.items()}
-        adapter = adapter_factory(setup, frames, store.state["costs"], {m: d["funding"] for m, d in data.items()})
+        adapter = forward.adapters[track] if forward else adapter_factory(
+            setup, frames, store.state["costs"], {m: d["funding"] for m, d in data.items()}
+        )
         trades, decisions = _execute_track(
-            track, setup, frames, sigs, store.state["costs"], adapter, store.state["start_ms"], t, store.written()
+            track, setup, frames, sigs, store.state["costs"], adapter, store.state["start_ms"], t, store.written(),
+            store if forward else None
         )
         for m, f in frames.items():
             fired = {s.i for s in sigs[m]}
             window = f[(f["close_ms"] >= store.state["start_ms"]) & (f["close_ms"] <= t)]
+            if forward:
+                window = window.tail(1)
             for i, bar in window.iterrows():
                 if i in fired:
                     continue
@@ -157,13 +206,7 @@ def track_a(store, data, t, adapter_factory=default_adapter):
                              "mode": "paper", "label": LABEL, "track": track, "setup": name, "market": m,
                              "action": "no_trade", "reason": "stale" if m in stale else "no_setup",
                              "regime": regime, "close": float(bar["close"]), "strategy_version": "v0.1"})
-        for d in decisions:
-            rows.append({"id": f"{track}:{d['market']}:{d['ms']}:{d['action']}", "event": "decision",
-                         "ts_ms": d["ms"], "ts": iso(d["ms"]), "mode": "paper", "label": LABEL, "track": track,
-                         "setup": name, "market": d["market"], "action": d["action"],
-                         "direction": {1: "long", -1: "short"}.get(d.get("side")), "reason": d.get("reason"),
-                         "invalidation": d.get("stop"), "risk_frac": 0.005,
-                         "strategy_version": "v0.1"})
+        rows.extend(decision_row(track, name, d) for d in decisions)
         for tr in trades:
             rows.append({"id": f"{track}:{tr['market']}:{tr['entry_ms']}:review", "event": "review",
                          "ts_ms": tr["exit_ms"], "ts": iso(tr["exit_ms"]), "mode": "paper", "label": LABEL,
@@ -187,7 +230,7 @@ def track_a(store, data, t, adapter_factory=default_adapter):
     return rows, status
 
 
-def track_b(store, t, phoenix_markets):
+def track_b(store, t, phoenix_markets, *, forward=False):
     s = store.state
     try:
         markets = requests.get(UPBIT, timeout=15).json()
@@ -202,6 +245,8 @@ def track_b(store, t, phoenix_markets):
             ev = {"upbit": sym, "phoenix": ph, "open_ms": t, "book": phoenix.book(ph) if ph else None}
             ev["action"] = "skip" if ph is None or not trackb.depth_ok(ev["book"]) else "enter"
             ev["reason"] = "not_on_phoenix" if ph is None else (None if ev["action"] == "enter" else "depth")
+            if forward and ev["action"] == "enter":
+                ev.update(action="skip", reason="short_requires_derivatives")
             s["trackb_events"].append(ev)
             rows.append({"id": f"B:{sym}:{t}:decision", "event": "decision", "ts_ms": t, "ts": iso(t),
                          "mode": "paper", "label": LABEL, "track": "B-upbit-open-short", "market": ph or sym,
@@ -223,12 +268,14 @@ def track_b(store, t, phoenix_markets):
     return rows, status
 
 
-def cycle(store, adapter_factory=default_adapter):
+def cycle(store, adapter_factory=default_adapter, *, forward=None):
+    before = len(store.written())
     t = now_ms()
     data = market_frames(t, store.state["start_ms"])
-    rows_a, status_a = track_a(store, data, t, adapter_factory=adapter_factory)
-    rows_b, status_b = track_b(store, t, set(phoenix.markets()))
-    n = store.write(rows_a + rows_b)
+    rows_a, status_a = track_a(store, data, t, adapter_factory=adapter_factory, forward=forward)
+    rows_b, status_b = track_b(store, t, set(phoenix.markets()), forward=bool(forward))
+    store.write(rows_a + rows_b)
+    n = len(store.written()) - before
     store.state["last_cycle"] = {"ts": iso(t), "ms": t, "track_a": status_a, "track_b": status_b, "new_rows": n}
     store.save()
     return store.state["last_cycle"]
@@ -237,13 +284,15 @@ def cycle(store, adapter_factory=default_adapter):
 def run(root, interval):
     store = Store(root)
     init(store)
-    while True:
-        try:
-            c = cycle(store)
-            print(f"{c['ts']} new_rows={c['new_rows']}", flush=True)
-        except Exception as exc:
-            print(f"{iso(now_ms())} cycle_error {type(exc).__name__}: {exc}", flush=True)
-        time.sleep(interval)
+    with WhaleClient() as client:
+        forward = ForwardPaper(store, client)
+        while True:
+            try:
+                c = cycle(store, forward=forward)
+                print(f"{c['ts']} new_rows={c['new_rows']}", flush=True)
+            except Exception as exc:
+                print(f"{iso(now_ms())} cycle_error {type(exc).__name__}: {exc}", flush=True)
+            time.sleep(interval)
 
 
 def status(root):
@@ -279,7 +328,8 @@ def main():
     elif A.command == "once":
         store = Store(A.root)
         init(store)
-        print(json.dumps(cycle(store), indent=1, default=float))
+        with WhaleClient() as client:
+            print(json.dumps(cycle(store, forward=ForwardPaper(store, client)), indent=1, default=float))
     else:
         status(A.root)
 
