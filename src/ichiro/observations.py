@@ -3,12 +3,15 @@
 from math import isfinite
 
 
-def as_known(observations, decisions):
+def as_known(observations, decisions, *, max_age=None):
     """Each row contains event time, publication time and aggregate value.
 
     A publication at decision time first becomes eligible at a later decision.
     A delayed older event cannot replace a fresher observation.
+    Optional max_age limits event age in timestamp units, including publication delay.
     """
+    if max_age is not None and (not isfinite(max_age) or max_age < 0):
+        raise ValueError("Expected finite nonnegative max_age")
     rows = sorted(observations, key=lambda row: row[1])
     seen = set()
     for event, published, value in rows:
@@ -29,4 +32,7 @@ def as_known(observations, decisions):
             if latest is None or row[0] >= latest[0]:
                 latest = row
             index += 1
-        yield latest
+        if latest is not None and max_age is not None and decision - latest[0] > max_age:
+            yield None
+        else:
+            yield latest
