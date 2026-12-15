@@ -59,3 +59,7 @@ The rehearsal saves a checkpoint in a temporary directory, reopens it, retries t
 1. After the runner prints a completed cycle, press Ctrl+C during the interval. Confirm the process has exited.
 2. Keep `journal/` and `state/` together under the same root. Run `python -m ichiro.journal validate --root PAPER_ROOT` and `python -m ichiro.paper status --root PAPER_ROOT`. If validation fails or the saved cycle is missing, stay stopped and reconcile the records.
 3. To resume paper trading, start a single `python -m ichiro.paper run --root PAPER_ROOT` process. Check the next completed cycle and validate the journal again.
+
+## Replay the Phoenix paper report
+
+From the repository root run `PYTHONPATH=src python3 -m ichiro.phoenix_report`. This reads the [archived backtest](strategies/backtests/v0.1/2026-11-15-phoenix-majors/report.md) summary for every [registered setup](strategies/v0-rules.md) without reopening the sealed holdout. The original simulator included trading costs and hourly funding. Drawdown is shown as a loss magnitude. N/A means no completed holdout trades. No trial passed. Leave the strategies in research.
