@@ -25,3 +25,17 @@ def test_coverage_keeps_holes_and_accepts_unsorted_records():
 def test_reject_ambiguous_history(bad):
     with pytest.raises(ValueError):
         coverage(DAY, "TEST", [point(0), bad])
+
+
+def test_window_carries_outages_across_midnight_and_absent_files():
+    from ichiro.archive_quality import window_coverage
+
+    end = DAY + timedelta(days=2)
+    report = window_coverage(DAY, end, "TEST", {DAY: [point(286)], end: [point(577)]})
+    assert report == {"days": 3, "absent_days": 1, "incomplete_files": 2,
+                      "observed": 2, "missing": 862, "longest_gap_minutes": 1450}
+    assert window_coverage(DAY, DAY, "TEST", {})["longest_gap_minutes"] == 1440
+    with pytest.raises(ValueError):
+        window_coverage(DAY, DAY, "TEST", {end: []})
+    with pytest.raises(ValueError):
+        window_coverage(DAY, DAY, "TEST", {DAY: [point(300)]})
