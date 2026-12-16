@@ -19,3 +19,24 @@ def coverage(day, symbol, rows):
         seen.add(stamp)
     missing = [i for i in range(288) if start + timedelta(minutes=i * 5) not in seen]
     return {"observed": len(seen), "missing": missing}
+
+
+def window_coverage(start, end, symbol, archives):
+    """Keep absent UTC days and measure the longest continuous data outage."""
+    if start > end or not symbol.strip() or any(not start <= day <= end for day in archives):
+        raise ValueError("Invalid archive window")
+    observed = absent = partial = gap = longest = 0
+    days = (end - start).days + 1
+    for offset in range(days):
+        day = start + timedelta(days=offset)
+        result = coverage(day, symbol, archives.get(day, ()))
+        observed += result["observed"]
+        absent += day not in archives
+        partial += day in archives and bool(result["missing"])
+        missing = set(result["missing"])
+        for index in range(288):
+            gap = gap + 1 if index in missing else 0
+            longest = max(longest, gap)
+    return {"days": days, "absent_days": absent, "incomplete_files": partial,
+            "observed": observed, "missing": days * 288 - observed,
+            "longest_gap_minutes": longest * 5}
