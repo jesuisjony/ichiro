@@ -1,0 +1,16 @@
+{
+  "source": [
+    "https://api.hyperliquid.xyz/info candleSnapshot",
+    "https://api.hyperliquid.xyz/info fundingHistory"
+  ],
+  "symbol": "ARB",
+  "venue": "hyperliquid",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:09:25.301008+00:00",
+  "path": "data/raw/liquid/hyperliquid-ARB-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 4200,
+  "sha256": "0c8ad791dc75385f15dc672c2162682473ffcef25b53afba4cfbebb4801e9fd8"
+}

@@ -1,0 +1,16 @@
+{
+  "source": [
+    "https://api.hyperliquid.xyz/info candleSnapshot",
+    "https://api.hyperliquid.xyz/info fundingHistory"
+  ],
+  "symbol": "AVAX",
+  "venue": "hyperliquid",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:09:07.199784+00:00",
+  "path": "data/raw/liquid/hyperliquid-AVAX-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 4200,
+  "sha256": "5bab599e9ff8e7c4a5859775d687962b6e706b2991c8fcdda79a438b11b4f3c1"
+}

@@ -1,0 +1,16 @@
+{
+  "source": [
+    "https://api.hyperliquid.xyz/info candleSnapshot",
+    "https://api.hyperliquid.xyz/info fundingHistory"
+  ],
+  "symbol": "PUMP",
+  "venue": "hyperliquid",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:10:01.566356+00:00",
+  "path": "data/raw/liquid/hyperliquid-PUMP-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 4200,
+  "sha256": "cdd11ccb40de7deca23eb99af194b58c93971dce9a4447cf3c7937d314a0c3a5"
+}

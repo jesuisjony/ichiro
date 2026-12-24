@@ -26,3 +26,10 @@ VENUES = {
     )
     for name, spec in _registry["venues"].items()
 }
+
+
+def settlement_hours(venue, symbol):
+    market = _registry["venues"][venue]
+    if symbol is None:
+        return market["interval_hours"]
+    return market["instruments"][symbol].get("interval_hours", market["interval_hours"])

@@ -1,0 +1,17 @@
+{
+  "source": [
+    "https://fapi.binance.com/fapi/v1/klines",
+    "https://fapi.binance.com/fapi/v1/premiumIndexKlines",
+    "https://fapi.binance.com/fapi/v1/fundingRate"
+  ],
+  "symbol": "UNIUSDT",
+  "venue": "binance",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:10:22.279355+00:00",
+  "path": "data/raw/liquid/binance-UNIUSDT-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 525,
+  "sha256": "85cb2b4d1942b70116d668de17255c4102e51712ce8467f7d3b4bf07e09de45f"
+}

@@ -1,0 +1,17 @@
+{
+  "source": [
+    "https://fapi.binance.com/fapi/v1/klines",
+    "https://fapi.binance.com/fapi/v1/premiumIndexKlines",
+    "https://fapi.binance.com/fapi/v1/fundingRate"
+  ],
+  "symbol": "PUMPUSDT",
+  "venue": "binance",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:10:01.563671+00:00",
+  "path": "data/raw/liquid/binance-PUMPUSDT-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 1050,
+  "sha256": "05f29b38c28787dd42228b3a323f515b1f8494df9455ba8c39d5ec0c2f20fd4b"
+}

@@ -1,0 +1,17 @@
+{
+  "source": [
+    "https://fapi.binance.com/fapi/v1/klines",
+    "https://fapi.binance.com/fapi/v1/premiumIndexKlines",
+    "https://fapi.binance.com/fapi/v1/fundingRate"
+  ],
+  "symbol": "ZECUSDT",
+  "venue": "binance",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:09:31.885480+00:00",
+  "path": "data/raw/liquid/binance-ZECUSDT-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 525,
+  "sha256": "e9913d4f850e336e26fe45c65629d6aca94db5306a1723ed383d96535c7af602"
+}
