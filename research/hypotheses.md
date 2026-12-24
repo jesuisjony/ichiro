@@ -86,3 +86,11 @@ Append rows. Do not edit earlier rows.
 | 2026-12-23 | Hyperliquid H1b dispersion | v1 | BTC/ETH hourly, OOS Nov 1 to Dec 23 exclusive | 8 | FAIL, OOS -0.8647% | strategies/backtests/h1/postmortem.md |
 | 2026-12-23 | Hyperliquid H1c extremes | v1 | BTC/ETH hourly, OOS Nov 1 to Dec 23 exclusive | 9 | FAIL, OOS -0.1392% | strategies/backtests/h1/postmortem.md |
 | 2026-12-23 | H2a cross-venue carry | v1 | Binance and Hyperliquid hourly, OOS Nov 1 to Dec 23 exclusive | 10 | FAIL, OOS -0.2283% | strategies/backtests/h2/postmortem.md |
+| 2026-12-24 | H3 B-filter base | v1 | Feb to Jun walk-forward +39.0272% | 11 | INCONCLUSIVE, no fresh OOS | strategies/backtests/h3/postmortem.md |
+| 2026-12-24 | H3 B-filter trend | v1 | Feb to Jun walk-forward +1.4591% | 12 | FAIL, neighbor reversal | strategies/backtests/h3/postmortem.md |
+| 2026-12-24 | H3 B-filter quiet | v1 | Feb to Jun walk-forward +39.9068% | 13 | INCONCLUSIVE, no fresh OOS | strategies/backtests/h3/postmortem.md |
+| 2026-12-24 | H3 B-filter selected | v1 | Feb to Jun walk-forward +15.0035% | 14 | FAIL, neighbor reversal | strategies/backtests/h3/postmortem.md |
+| 2026-12-24 | H3 C-bounce base | v1 | Feb to Jun walk-forward -11.1608% | 15 | FAIL, validation loss | strategies/backtests/h3/postmortem.md |
+| 2026-12-24 | H3 C-bounce trend | v1 | Feb to Jun walk-forward -8.1788% | 16 | FAIL, validation loss | strategies/backtests/h3/postmortem.md |
+| 2026-12-24 | H3 C-bounce quiet | v1 | Feb to Jun walk-forward -10.5511% | 17 | FAIL, validation loss | strategies/backtests/h3/postmortem.md |
+| 2026-12-24 | H3 C-bounce selected | v1 | Feb to Jun walk-forward -8.1788% | 18 | FAIL, validation loss | strategies/backtests/h3/postmortem.md |

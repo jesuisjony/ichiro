@@ -1,0 +1,17 @@
+{
+  "source": [
+    "https://fapi.binance.com/fapi/v1/klines",
+    "https://fapi.binance.com/fapi/v1/premiumIndexKlines",
+    "https://fapi.binance.com/fapi/v1/fundingRate"
+  ],
+  "symbol": "BTCUSDT",
+  "venue": "binance",
+  "interval": "1h",
+  "start": "2025-11-01T00:00:00+00:00",
+  "end_exclusive": "2026-07-01T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:17:10.318790+00:00",
+  "path": "data/raw/liquid/binance-BTCUSDT-2025110100-2026070100.parquet",
+  "rows": 5808,
+  "settlements": 726,
+  "sha256": "8606f5915341bc62c755b5347118040121116a3e2b8587662b95c13f95e9c9f6"
+}

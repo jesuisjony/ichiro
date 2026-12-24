@@ -1,0 +1,17 @@
+{
+  "source": [
+    "https://fapi.binance.com/fapi/v1/klines",
+    "https://fapi.binance.com/fapi/v1/premiumIndexKlines",
+    "https://fapi.binance.com/fapi/v1/fundingRate"
+  ],
+  "symbol": "ETHUSDT",
+  "venue": "binance",
+  "interval": "1h",
+  "start": "2025-11-01T00:00:00+00:00",
+  "end_exclusive": "2026-07-01T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:17:56.506068+00:00",
+  "path": "data/raw/liquid/binance-ETHUSDT-2025110100-2026070100.parquet",
+  "rows": 5808,
+  "settlements": 726,
+  "sha256": "02d139f7dcbd3f3b6571041679e48bde96c78b5328be79943deb048dc842fd37"
+}
