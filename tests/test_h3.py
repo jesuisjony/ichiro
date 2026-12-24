@@ -49,3 +49,23 @@ def test_btc_regime_blocks_a_confirmed_eth_entry(markets):
     assert targets(bars, hours[0], "C-bounce", "base").ETHUSDT.iloc[0] == 0.5
     for regime in ("trend", "quiet"):
         assert targets(bars, hours[0], "C-bounce", regime).ETHUSDT.iloc[0] == 0
+
+
+def test_selection_uses_only_completed_folds_and_keeps_choices_under_stress(monkeypatch):
+    from strategies.backtests.h3 import study
+
+    def scenarios(data, start, end, rule, regime):
+        winner = "trend" if start.month == 1 else "quiet"
+        net = 0.01 * start.month if regime == winner else 0.0
+        return pd.DataFrame(
+            {"net": net, "active": True, **{key: -100 * net for key in study.STRESSES}},
+            index=pd.date_range(start, end, freq="h", inclusive="left"),
+        )
+
+    monkeypatch.setattr(study, "scenarios", scenarios)
+    folds, results = study.walk_forward({}, "B-filter")
+    assert [fold["choice"] for fold in folds] == [None, "trend", "quiet", "quiet", "quiet", "quiet"]
+    selected = next(row for row in results if row["regime"] == "selected")
+    expected = sum(fold["quiet_pct"] for fold in folds[2:])
+    assert selected["net_pct"] == pytest.approx(expected)
+    assert selected["double_cost_pct"] == pytest.approx(-expected)
