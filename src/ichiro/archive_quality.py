@@ -1,4 +1,5 @@
 """Check historical public metrics without inferring their publication time."""
+import json
 from datetime import datetime, timedelta
 from math import isfinite
 
@@ -40,3 +41,25 @@ def window_coverage(start, end, symbol, archives):
     return {"days": days, "absent_days": absent, "incomplete_files": partial,
             "observed": observed, "missing": days * 288 - observed,
             "longest_gap_minutes": longest * 5}
+
+
+def prospective_coverage(root, now):
+    step = 300_000
+    observed = {}
+    outages = {}
+    first = {}
+    for path in sorted((root / "data/manifests/prospective").glob("*/*.json")):
+        record = json.loads(path.read_text())
+        slot = record["start_ms"] // step
+        present = (root / record["path"]).is_file()
+        for feed in set(record["feeds"] + record["outages"]):
+            first.setdefault(feed, slot)
+            observed.setdefault(feed, set())
+            if present and feed in record["feeds"]:
+                observed[feed].add(slot)
+            if not present or feed in record["outages"]:
+                outages[feed] = outages.get(feed, 0) + 1
+    for feed, slots in sorted(observed.items()):
+        end = now // step
+        missing = end - first[feed] - sum(slot < end for slot in slots)
+        yield feed, max(0, missing), outages.get(feed, 0)

@@ -70,6 +70,13 @@ def _frame(rows, columns, expected):
     return frame.loc[expected]
 
 
+def paths(venue, symbol, start, end):
+    stem = f"{venue}-{symbol}-{start:%Y%m%d%H}-{end:%Y%m%d%H}"
+    path = Path("data/raw/liquid") / f"{stem}.parquet"
+    manifest = Path("data/manifests") / f"{stem}.json"
+    return path, manifest
+
+
 def download(venue, symbol, start, end):
     spec = VENUES[venue]
     if symbol not in spec.symbols:
@@ -96,9 +103,7 @@ def download(venue, symbol, start, end):
         pages.append(bars.join(rates))
 
     result = pd.concat(pages)
-    stem = f"{venue}-{symbol}-{start:%Y%m%d%H}-{end:%Y%m%d%H}"
-    path = Path("data/raw/liquid") / f"{stem}.parquet"
-    manifest = Path("data/manifests") / f"{stem}.json"
+    path, manifest = paths(venue, symbol, start, end)
     path.parent.mkdir(parents=True, exist_ok=True)
     manifest.parent.mkdir(parents=True, exist_ok=True)
     result.to_parquet(path)

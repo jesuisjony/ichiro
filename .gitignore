@@ -7,3 +7,5 @@ journal/
 logs/
 state/
 alerts/
+data/manifests/prospective/
+/ichiro.egg-info/
