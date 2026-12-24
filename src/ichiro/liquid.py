@@ -19,7 +19,7 @@ def example_signal(bars, lookback=24, threshold=0.0, cadence=1):
     return target.iloc[::cadence].reindex(bars.index, method="ffill")
 
 
-def simulate(bars, signal, venue, *, delay=0, cost=1, history=None, symbol=None):
+def simulate(bars, signal, venue, *, delay=0, cost=1, history=None, symbol=None, flatten=True):
     model = VENUES[venue]
     if delay not in (0, 1) or not np.isfinite(cost) or cost < 0:
         raise ValueError("Invalid delay or cost multiplier")
@@ -55,7 +55,8 @@ def simulate(bars, signal, venue, *, delay=0, cost=1, history=None, symbol=None)
     units = target / bars.open
     end = bars.open.shift(-1, fill_value=bars.close.iloc[-1])
     traded = (units - units.shift(fill_value=0)).abs() * bars.open
-    traded.iloc[-1] += abs(units.iloc[-1]) * end.iloc[-1]
+    if flatten:
+        traded.iloc[-1] += abs(units.iloc[-1]) * end.iloc[-1]
     slip = np.where(adv > DEEP_ADV, model.deep_bps, model.thin_bps)
     cash = (rates[due] * mark).reindex(bars.index, fill_value=0)
     result = pd.DataFrame(index=bars.index)

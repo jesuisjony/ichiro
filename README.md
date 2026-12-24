@@ -21,6 +21,7 @@ Safety: `RESEARCH_AND_PAPER_ONLY_HUMAN_GATED`. Research, backtests, alerts and p
 | [strategies/journal-template.md](strategies/journal-template.md) | Pre-trade and post-trade journal (Markdown and JSONL) |
 | [strategies/backtests/](strategies/backtests/) | What every backtest report must contain |
 | [docs/data-infrastructure.md](docs/data-infrastructure.md) | Data sources, storage, features, backtest harness, alerts |
+| [docs/liquid-paper.md](docs/liquid-paper.md) | Schedule public perpetual market collection and replay the frozen paper benchmarks |
 | [docs/roadmap.md](docs/roadmap.md) | Phases 1 to 4 with entry and exit criteria |
 | [data/](data/), [notebooks/](notebooks/), [agents/](agents/) | Data layout, exploratory notebooks, automation |
 

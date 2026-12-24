@@ -96,3 +96,13 @@ def test_delay_preserves_signal_time_eligibility():
     signal = pd.Series([1, -1, 0, 0], index=bars.index)
     delayed = simulate(bars, signal, "binance", history=history, delay=1)
     assert delayed.active.tolist() == [False, False, False, True]
+
+
+def test_paper_marks_open_position_without_charging_an_exit():
+    history, bars = market(hours=2)
+    bars.loc[bars.index[-1], "close"] = 1.1
+    signal = pd.Series([1, 0], index=bars.index)
+    paper = simulate(bars, signal, "binance", history=history, flatten=False)
+    closed = simulate(bars, signal, "binance", history=history)
+    assert paper.net.sum() == pytest.approx(0.1 - 0.00075)
+    assert closed.net.sum() == pytest.approx(0.1 - 2.1 * 0.00075)
