@@ -1,0 +1,44 @@
+H1a
+FAIL validation -0.3521%
+FAIL OOS -4.4750%
+FAIL 2x costs -5.6905%
+FAIL extra bar -4.2174%
+PASS lookback 0.75x +2.7103%
+FAIL lookback 1.25x -3.6185%
+FAIL threshold 0.75x -1.3058%
+FAIL threshold 1.25x -4.7433%
+FAIL cadence 0.75x -2.4709%
+FAIL cadence 1.25x -2.0530%
+FAIL 95% daily CI [-26.0792, 6.0664] bps
+PASS active OOS days 44
+FAIL overall
+
+H1b
+FAIL validation -0.0101%
+FAIL OOS -0.8647%
+FAIL 2x costs -1.6194%
+FAIL extra bar -0.9667%
+PASS lookback 0.75x +0.6077%
+FAIL lookback 1.25x -0.8647%
+PASS threshold 0.75x +0.1179%
+PASS threshold 1.25x +0.2251%
+PASS cadence 0.75x +0.6744%
+FAIL cadence 1.25x -2.8426%
+FAIL 95% daily CI [-7.4731, 3.1419] bps
+FAIL active OOS days 14
+FAIL overall
+
+H1c
+PASS validation +2.5606%
+FAIL OOS -0.1392%
+FAIL 2x costs -0.9270%
+PASS extra bar +0.8367%
+PASS lookback 0.75x +1.3946%
+PASS lookback 1.25x +0.9318%
+FAIL threshold 0.75x -1.4786%
+PASS threshold 1.25x +0.0822%
+PASS cadence 0.75x +1.9394%
+FAIL cadence 1.25x -1.6842%
+FAIL 95% daily CI [-10.6437, 11.0272] bps
+FAIL active OOS days 12
+FAIL overall

@@ -82,3 +82,6 @@ Append rows. Do not edit earlier rows.
 | 2026-11-15 | S3+H4 (H4 on) | v0.1 | result for trial 4 | 4 | FAIL: holdout n=32, -0.044R, CI [-0.453, +0.387] | strategies/backtests/v0.1/2026-11-15-phoenix-majors/report.md |
 | 2026-11-15 | S4 (H4 off) | v0.1 | result for trial 5 | 5 | INCONCLUSIVE: 1 signal, 0 trades | strategies/backtests/v0.1/2026-11-15-phoenix-majors/report.md |
 | 2026-11-15 | S4+H4 (H4 on) | v0.1 | result for trial 6 | 6 | INCONCLUSIVE: 1 signal, 0 trades | strategies/backtests/v0.1/2026-11-15-phoenix-majors/report.md |
+| 2026-12-23 | Hyperliquid H1a carry | v1 | BTC/ETH hourly, OOS Nov 1 to Dec 23 exclusive | 7 | FAIL, OOS -4.4750% | strategies/backtests/h1/postmortem.md |
+| 2026-12-23 | Hyperliquid H1b dispersion | v1 | BTC/ETH hourly, OOS Nov 1 to Dec 23 exclusive | 8 | FAIL, OOS -0.8647% | strategies/backtests/h1/postmortem.md |
+| 2026-12-23 | Hyperliquid H1c extremes | v1 | BTC/ETH hourly, OOS Nov 1 to Dec 23 exclusive | 9 | FAIL, OOS -0.1392% | strategies/backtests/h1/postmortem.md |
