@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from ichiro.archive_quality import prospective_coverage
 from ichiro.phoenix import FRAME_MS
 
 DAY_MS = 86_400_000
@@ -35,7 +36,7 @@ def criteria(roadmap):
 def datasets(root, now):
     out = []
     for manifest in sorted((root / "data" / "manifests").glob("*.json")):
-        for f in json.loads(manifest.read_text())["files"]:
+        for f in json.loads(manifest.read_text()).get("files", []):
             tf = f["kind"].removeprefix("candles_")
             if tf not in FRAME_MS:
                 continue
@@ -79,7 +80,10 @@ def main(argv=None):
     if not (A.root / "data").is_dir():
         print(f"no data directory at {A.root / 'data'}", file=sys.stderr)
         raise SystemExit(1)
-    rows = datasets(A.root, now_ms())
+    now = now_ms()
+    for feed, missing, outages in prospective_coverage(A.root, now):
+        print(f"{feed} 5m missing {missing} outages {outages}")
+    rows = datasets(A.root, now)
     for r in rows:
         print(line(r))
     print(verdict(rows, criteria(A.root / "docs" / "roadmap.md")))
