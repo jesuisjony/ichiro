@@ -85,3 +85,4 @@ Append rows. Do not edit earlier rows.
 | 2026-12-23 | Hyperliquid H1a carry | v1 | BTC/ETH hourly, OOS Nov 1 to Dec 23 exclusive | 7 | FAIL, OOS -4.4750% | strategies/backtests/h1/postmortem.md |
 | 2026-12-23 | Hyperliquid H1b dispersion | v1 | BTC/ETH hourly, OOS Nov 1 to Dec 23 exclusive | 8 | FAIL, OOS -0.8647% | strategies/backtests/h1/postmortem.md |
 | 2026-12-23 | Hyperliquid H1c extremes | v1 | BTC/ETH hourly, OOS Nov 1 to Dec 23 exclusive | 9 | FAIL, OOS -0.1392% | strategies/backtests/h1/postmortem.md |
+| 2026-12-23 | H2a cross-venue carry | v1 | Binance and Hyperliquid hourly, OOS Nov 1 to Dec 23 exclusive | 10 | FAIL, OOS -0.2283% | strategies/backtests/h2/postmortem.md |
