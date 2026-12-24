@@ -1,0 +1,37 @@
+{
+  "as_of": "2026-12-23",
+  "liquidity": {
+    "rule": "Sum quote turnover over the last 30 complete days of hourly bars ending at signal close and divide by 30. Require strictly above minimum. Apply deep slippage strictly above deep. No partial windows.",
+    "unit": "millions of quote currency per day",
+    "minimum": 50,
+    "deep": 500
+  },
+  "venues": {
+    "binance": {
+      "market": "USDⓈ-M",
+      "source": "https://fapi.binance.com/fapi/v1/exchangeInfo onboardDate",
+      "schedule": "Dec 20 study taker and slippage assumptions",
+      "interval_hours": 8,
+      "fee_bps": 4.5,
+      "deep_bps": 3,
+      "thin_bps": 5,
+      "instruments": {
+        "BTCUSDT": {"listed": "2019-09-08", "delisted": null},
+        "ETHUSDT": {"listed": "2019-11-27", "delisted": null}
+      }
+    },
+    "hyperliquid": {
+      "market": "linear perpetual",
+      "source": "https://api.hyperliquid.xyz/info fundingHistory from epoch. First observed funding bounds listing from above.",
+      "schedule": "Base taker assumption with one extra bp of slippage per tier versus Binance",
+      "interval_hours": 1,
+      "fee_bps": 4.5,
+      "deep_bps": 4,
+      "thin_bps": 6,
+      "instruments": {
+        "BTC": {"listed": null, "first_funding": "2023-05-12", "delisted": null},
+        "ETH": {"listed": null, "first_funding": "2023-05-12", "delisted": null}
+      }
+    }
+  }
+}
