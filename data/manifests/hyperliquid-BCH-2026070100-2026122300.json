@@ -1,0 +1,16 @@
+{
+  "source": [
+    "https://api.hyperliquid.xyz/info candleSnapshot",
+    "https://api.hyperliquid.xyz/info fundingHistory"
+  ],
+  "symbol": "BCH",
+  "venue": "hyperliquid",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:09:57.057779+00:00",
+  "path": "data/raw/liquid/hyperliquid-BCH-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 4200,
+  "sha256": "5eaa956c111ac7c958da2186ffa30067d14cfd314880e4a5de69ca2513b3508d"
+}

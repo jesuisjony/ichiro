@@ -1,0 +1,14 @@
+H2a
+FAIL validation -0.3034%
+FAIL OOS -0.2283%
+FAIL 2x costs -0.4617%
+FAIL extra bar -0.2256%
+FAIL lookback 0.75x -0.1812%
+FAIL lookback 1.25x -0.3033%
+FAIL threshold 0.75x -0.4736%
+FAIL threshold 1.25x -0.1154%
+FAIL cadence 0.75x -0.2784%
+FAIL cadence 1.25x -0.3259%
+FAIL 95% daily CI [-0.5967, -0.2817] bps
+PASS active OOS days 33
+FAIL overall

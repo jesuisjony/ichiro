@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from ichiro.liquid_registry import DEEP_ADV, MIN_ADV, VENUES
+from ichiro.liquid_registry import DEEP_ADV, MIN_ADV, VENUES, settlement_hours
 
 
 def trailing_turnover(turnover):
@@ -19,7 +19,7 @@ def example_signal(bars, lookback=24, threshold=0.0, cadence=1):
     return target.iloc[::cadence].reindex(bars.index, method="ffill")
 
 
-def simulate(bars, signal, venue, *, delay=0, cost=1, history=None):
+def simulate(bars, signal, venue, *, delay=0, cost=1, history=None, symbol=None):
     model = VENUES[venue]
     if delay not in (0, 1) or not np.isfinite(cost) or cost < 0:
         raise ValueError("Invalid delay or cost multiplier")
@@ -40,7 +40,7 @@ def simulate(bars, signal, venue, *, delay=0, cost=1, history=None):
         raise ValueError("Invalid price")
     if not np.isfinite(turnover).all() or (turnover < 0).any():
         raise ValueError("Invalid turnover")
-    due = bars.index.hour % model.interval_hours == 0
+    due = bars.index.hour % settlement_hours(venue, symbol) == 0
     rates = bars.funding
     if not np.array_equal(rates.notna(), due) or not np.isfinite(rates[due]).all():
         raise ValueError("Missing or unexpected settlement")

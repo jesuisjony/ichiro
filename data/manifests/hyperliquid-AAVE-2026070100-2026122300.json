@@ -1,0 +1,16 @@
+{
+  "source": [
+    "https://api.hyperliquid.xyz/info candleSnapshot",
+    "https://api.hyperliquid.xyz/info fundingHistory"
+  ],
+  "symbol": "AAVE",
+  "venue": "hyperliquid",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:10:03.754212+00:00",
+  "path": "data/raw/liquid/hyperliquid-AAVE-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 4200,
+  "sha256": "e3c165532929d09a2b465884a2ab092912c7a586a9ce287c400d2cabea0e10e5"
+}

@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from ichiro.liquid_registry import VENUES
+from ichiro.liquid_registry import VENUES, settlement_hours
 
 BINANCE = "https://fapi.binance.com/fapi/v1/"
 HYPERLIQUID = "https://api.hyperliquid.xyz/info"
@@ -88,7 +88,7 @@ def download(venue, symbol, start, end):
         bars = _frame(candles, ["open", "close", "turnover"], page)
         if (bars[["open", "close"]] <= 0).any().any() or (bars.turnover < 0).any():
             raise ValueError("Invalid candle")
-        settlements = page[page.hour % spec.interval_hours == 0]
+        settlements = page[page.hour % settlement_hours(venue, symbol) == 0]
         rates = _frame(funding, ["funding", "mark"], settlements)
         if (rates.mark <= 0).any():
             raise ValueError("Invalid funding mark")

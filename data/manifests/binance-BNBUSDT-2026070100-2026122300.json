@@ -1,0 +1,17 @@
+{
+  "source": [
+    "https://fapi.binance.com/fapi/v1/klines",
+    "https://fapi.binance.com/fapi/v1/premiumIndexKlines",
+    "https://fapi.binance.com/fapi/v1/fundingRate"
+  ],
+  "symbol": "BNBUSDT",
+  "venue": "binance",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:08:39.443067+00:00",
+  "path": "data/raw/liquid/binance-BNBUSDT-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 525,
+  "sha256": "b0afa6267767af020104af3de2163b1589e1211173163b78d26363adb83ef3a2"
+}

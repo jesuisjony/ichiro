@@ -1,0 +1,17 @@
+{
+  "source": [
+    "https://fapi.binance.com/fapi/v1/klines",
+    "https://fapi.binance.com/fapi/v1/premiumIndexKlines",
+    "https://fapi.binance.com/fapi/v1/fundingRate"
+  ],
+  "symbol": "ARBUSDT",
+  "venue": "binance",
+  "interval": "1h",
+  "start": "2026-07-01T00:00:00+00:00",
+  "end_exclusive": "2026-12-23T00:00:00+00:00",
+  "fetched_at": "2026-12-24T02:09:10.565851+00:00",
+  "path": "data/raw/liquid/binance-ARBUSDT-2026070100-2026122300.parquet",
+  "rows": 4200,
+  "settlements": 525,
+  "sha256": "58890e0ca9c032c86f406340bc57278bfb3882f6f61c03a450d1cce2202b8604"
+}
