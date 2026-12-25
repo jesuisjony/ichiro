@@ -3,7 +3,17 @@
 Run `./scripts/verify.sh` from the checkout to install and test the tools.
 Run all jobs there with a UTC clock and no credentials. Use one writer per job.
 
-## Collect BTC and ETH perpetual data
+## Collect liquid perpetual data
+
+Both commands default to BTC, ETH, SOL, XRP, BNB, SUI, AVAX, LINK, ADA,
+LTC, BCH, AAVE, UNI, ARB, OP, NEAR, HYPE, TAO, ENA, and ZEC. Both venues
+list these symbols in `data/manifests/liquid-perps-registry.json`.
+The allowlist excludes PUMP as a memecoin and LIT and XMR for short history.
+Append `--symbols BTC ETH` to either command for the original scope.
+Restart the liquidation process after changing the selection.
+
+Keep collection public and credential-free under
+`RESEARCH_AND_PAPER_ONLY_HUMAN_GATED`.
 
 Keep this process running under a supervisor that restarts it on failure.
 
@@ -22,11 +32,25 @@ Run the snapshots command every five minutes. For example, replace
 */5 * * * * cd /srv/ichiro && .venv/bin/python -m ichiro.liquid_archive snapshots
 ```
 
+Each full run sends 60 Binance requests and 21 Hyperliquid requests.
+Hyperliquid shares one asset context response across all symbols and
+returns one book per symbol. The collector stops starting requests after
+270 seconds. It records failures and skipped feeds as outages.
+Allow extra time for an in-flight request and the file write.
+
+Plan for 28,800 snapshot rows per day at five-minute intervals.
+At 250 bytes per row, that is about 7.2 MB before manifests.
+One combined Binance stream adds a heartbeat each minute plus sampled
+events. Storage varies with activity and the subscription URL in each row.
+
 Inspect `data/raw/prospective/` and the matching checksums under
 `data/manifests/prospective/`. Each snapshot records open interest, funding,
 mark premium or the spread in basis points. Use `received_ms` for availability.
 A null `published_ms` means the source supplied no publication time.
-Keep gaps intact. Check coverage after an outage.
+Keep gaps intact. Check coverage after an outage. Each snapshot feed shows
+observed five-minute slots, missing completed slots, outages, and the last
+successful `received_ms`. The combined liquidation feed tracks connection
+coverage. A quiet symbol can have no liquidation events.
 
 ```sh
 .venv/bin/python -m ichiro.data_status
