@@ -1,0 +1,44 @@
+H4a
+PASS validation base net 0.27846879
+PASS validation short net 0.24107067
+PASS validation long net 0.28864013
+PASS validation tight net 0.28483480
+PASS validation wide net 0.28788788
+PASS validation double net 0.25917127
+PASS validation late net 0.22291326
+FAIL validation lower CI bps -2.82685955
+PASS validation active days 164.00000000
+PASS validation fills 640.00000000
+PASS holdout base net 0.10640033
+PASS holdout short net 0.15930007
+PASS holdout long net 0.09835108
+PASS holdout tight net 0.10349528
+PASS holdout wide net 0.10958524
+PASS holdout double net 0.10258520
+PASS holdout late net 0.15806036
+FAIL holdout lower CI bps -11.69929638
+PASS holdout active days 72.00000000
+PASS holdout fills 194.00000000
+FAIL overall
+H4b
+PASS validation base net 0.25213164
+PASS validation short net 0.19489355
+PASS validation long net 0.21431942
+PASS validation tight net 0.25742937
+PASS validation wide net 0.25327720
+PASS validation double net 0.22972593
+PASS validation late net 0.19703554
+FAIL validation lower CI bps -0.85990483
+PASS validation active days 164.00000000
+PASS validation fills 348.00000000
+FAIL holdout base net -0.03001569
+FAIL holdout short net -0.02090676
+PASS holdout long net 0.03619638
+FAIL holdout tight net -0.02810284
+FAIL holdout wide net -0.02821285
+FAIL holdout double net -0.04295940
+PASS holdout late net 0.04823044
+FAIL holdout lower CI bps -24.43337996
+PASS holdout active days 73.00000000
+PASS holdout fills 230.00000000
+FAIL overall
