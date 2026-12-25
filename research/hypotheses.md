@@ -94,3 +94,13 @@ Append rows. Do not edit earlier rows.
 | 2026-12-24 | H3 C-bounce trend | v1 | Feb to Jun walk-forward -8.1788% | 16 | FAIL, validation loss | strategies/backtests/h3/postmortem.md |
 | 2026-12-24 | H3 C-bounce quiet | v1 | Feb to Jun walk-forward -10.5511% | 17 | FAIL, validation loss | strategies/backtests/h3/postmortem.md |
 | 2026-12-24 | H3 C-bounce selected | v1 | Feb to Jun walk-forward -8.1788% | 18 | FAIL, validation loss | strategies/backtests/h3/postmortem.md |
+| 2026-12-25 | Round 2 H4a base | v1 | Oct 12 to Dec 23 holdout | 19 | FAIL, interval includes zero, +10.6400% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4a 45d | v1 | Oct 12 to Dec 23 holdout | 20 | Neighbor diagnostic, +15.9300% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4a 75d | v1 | Oct 12 to Dec 23 holdout | 21 | Neighbor diagnostic, +9.8351% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4a 18.75% band | v1 | Oct 12 to Dec 23 holdout | 22 | Neighbor diagnostic, +10.3495% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4a 31.25% band | v1 | Oct 12 to Dec 23 holdout | 23 | Neighbor diagnostic, +10.9585% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4b base | v1 | Oct 12 to Dec 23 holdout | 24 | FAIL, interval includes zero, -3.0016% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4b 45d | v1 | Oct 12 to Dec 23 holdout | 25 | Neighbor diagnostic, -2.0907% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4b 75d | v1 | Oct 12 to Dec 23 holdout | 26 | Neighbor diagnostic, +3.6196% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4b 18.75% band | v1 | Oct 12 to Dec 23 holdout | 27 | Neighbor diagnostic, -2.8103% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-25 | Round 2 H4b 31.25% band | v1 | Oct 12 to Dec 23 holdout | 28 | Neighbor diagnostic, -2.8213% net | strategies/backtests/h4/postmortem.md |
