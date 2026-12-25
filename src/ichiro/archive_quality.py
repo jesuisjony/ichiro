@@ -48,12 +48,19 @@ def prospective_coverage(root, now):
     observed = {}
     outages = {}
     first = {}
-    for path in sorted((root / "data/manifests/prospective").glob("*/*.json")):
+    latest = {}
+    for path in sorted((root / "data/manifests/prospective").glob("*/*.json"), reverse=True):
         record = json.loads(path.read_text())
         slot = record["start_ms"] // step
-        present = (root / record["path"]).is_file()
+        raw = root / record["path"]
+        present = raw.is_file()
+        if present and any(feed not in latest for feed in record["feeds"]):
+            for line in reversed(raw.read_bytes().splitlines()):
+                row = json.loads(line)
+                if "outage" not in row:
+                    latest.setdefault(row["feed"], row["received_ms"])
         for feed in set(record["feeds"] + record["outages"]):
-            first.setdefault(feed, slot)
+            first[feed] = min(first.get(feed, slot), slot)
             observed.setdefault(feed, set())
             if present and feed in record["feeds"]:
                 observed[feed].add(slot)
@@ -62,4 +69,4 @@ def prospective_coverage(root, now):
     for feed, slots in sorted(observed.items()):
         end = now // step
         missing = end - first[feed] - sum(slot < end for slot in slots)
-        yield feed, max(0, missing), outages.get(feed, 0)
+        yield feed, max(0, missing), outages.get(feed, 0), len(slots), latest.get(feed)

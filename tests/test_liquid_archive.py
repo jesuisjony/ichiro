@@ -96,3 +96,17 @@ def test_public_liquidation_receipt_and_disconnect(tmp_path, monkeypatch):
 def test_unregistered_feed_never_reaches_transport(venue, symbol, kind):
     with pytest.raises(ValueError, match="Unknown public feed"):
         archive.snapshot(object(), venue, symbol, kind)
+
+
+def test_status_keeps_last_success_across_gaps(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    btc = dict(feed="binance/BTCUSDT/openInterest", source=archive.BINANCE, received_ms=300001)
+    sol = dict(feed="binance/SOLUSDT/openInterest", source=archive.BINANCE, received_ms=300012)
+    archive.save("snapshots", [btc, sol])
+    archive.save("snapshots", [btc | dict(received_ms=600010),
+                               sol | dict(received_ms=600020, outage="Timeout")])
+    monkeypatch.setattr(data_status, "now_ms", lambda: 1200000)
+    data_status.main([])
+    report = capsys.readouterr().out
+    assert "SOLUSDT/openInterest 5m missing 2 outages 1 observed 1 received_ms 300012" in report
+    assert "BTCUSDT/openInterest 5m missing 1 outages 0 observed 2 received_ms 600010" in report
