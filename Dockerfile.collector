@@ -9,7 +9,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY strategies ./strategies
 COPY data/manifests ./data/manifests
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir -e .
 
 COPY deploy/collector.sh /usr/local/bin/ichiro-collector
 RUN chmod 0755 /usr/local/bin/ichiro-collector && mkdir -p /data
