@@ -12,11 +12,18 @@ from websockets.sync.client import connect
 
 from ichiro.liquid_download import BINANCE, HYPERLIQUID
 
-STREAM = "wss://fstream.binance.com/market/stream?streams=btcusdt@forceOrder/ethusdt@forceOrder"
+MAJORS = ("BTC", "ETH", "SOL", "XRP", "BNB", "SUI", "AVAX", "LINK", "ADA", "LTC",
+          "BCH", "AAVE", "UNI", "ARB", "OP", "NEAR", "HYPE", "TAO", "ENA", "ZEC")
+BINANCE_KINDS = ("openInterest", "premiumIndex", "bookTicker")
+FEEDS = {"binance": (tuple(s + "USDT" for s in MAJORS), BINANCE_KINDS),
+         "hyperliquid": (MAJORS, ("metaAndAssetCtxs", "l2Book"))}
 
 
-FEEDS = {"binance": (("BTCUSDT", "ETHUSDT"), ("openInterest", "premiumIndex", "bookTicker")),
-         "hyperliquid": (("BTC", "ETH"), ("metaAndAssetCtxs", "l2Book"))}
+def selected(symbols):
+    symbols = tuple(dict.fromkeys(symbols))
+    if not symbols or not set(symbols).issubset(MAJORS):
+        raise ValueError("Unknown public symbol")
+    return symbols
 
 
 def now_ms():
@@ -53,26 +60,10 @@ def spread(bid, ask):
     return {"spread_bps": 20_000 * (ask - bid) / (ask + bid)}
 
 
-def snapshot(session, venue, symbol, kind):
-    if venue not in FEEDS or symbol not in FEEDS[venue][0] or kind not in FEEDS[venue][1]:
-        raise ValueError("Unknown public feed")
-    feed = f"{venue}/{symbol}/{kind}"
-    endpoint = "ticker/bookTicker" if kind == "bookTicker" else kind
-    source = BINANCE + endpoint if venue == "binance" else HYPERLIQUID + " " + kind
-    row = dict(feed=feed, source=source, published_ms=None)
+def parse_snapshot(row, symbol, kind, data):
     try:
-        if venue == "binance":
-            response = session.get(source, params={"symbol": symbol}, timeout=10, allow_redirects=False)
-        else:
-            body = {"type": kind}
-            if kind == "l2Book":
-                body["coin"] = symbol
-            response = session.request("POST", HYPERLIQUID, json=body, timeout=10, allow_redirects=False)
-        row["received_ms"] = now_ms()
-        response.raise_for_status()
-        data = response.json()
         if kind == "metaAndAssetCtxs":
-            names = [item["name"] for item in data[0]["universe"]]
+            names = [item.get("name") if isinstance(item, dict) else None for item in data[0]["universe"]]
             ctx = data[1][names.index(symbol)]
             values = dict(open_interest=float(ctx["openInterest"]), funding=float(ctx["funding"]),
                           premium=float(ctx["markPx"]) / float(ctx["oraclePx"]) - 1)
@@ -90,25 +81,66 @@ def snapshot(session, venue, symbol, kind):
         if not all(map(isfinite, values.values())) or values.get("open_interest", 0) < 0:
             raise ValueError("Invalid snapshot")
         return row | values
-    except (requests.RequestException, ValueError, TypeError, KeyError, IndexError, ArithmeticError) as error:
-        row.setdefault("received_ms", now_ms())
+    except (ValueError, TypeError, KeyError, IndexError, ArithmeticError) as error:
         return row | {"outage": type(error).__name__}
 
 
-def snapshots():
+def _fetch(session, venue, symbols, kind, deadline):
+    endpoint = "ticker/bookTicker" if kind == "bookTicker" else kind
+    source = BINANCE + endpoint if venue == "binance" else HYPERLIQUID + " " + kind
+    rows = [dict(feed=f"{venue}/{symbol}/{kind}", source=source, published_ms=None)
+            for symbol in symbols]
+    received = None
+    try:
+        timeout = min(10, deadline - time.monotonic())
+        if timeout <= 0:
+            raise requests.Timeout()
+        if venue == "binance":
+            response = session.get(source, params={"symbol": symbols[0]}, timeout=timeout, allow_redirects=False)
+        else:
+            body = {"type": kind}
+            if kind == "l2Book":
+                body["coin"] = symbols[0]
+            response = session.request("POST", HYPERLIQUID, json=body, timeout=timeout, allow_redirects=False)
+        received = now_ms()
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as error:
+        if received is None:
+            received = now_ms()
+        return [row | dict(received_ms=received, outage=type(error).__name__) for row in rows]
+    return [parse_snapshot(row | dict(received_ms=received), symbol, kind, data)
+            for row, symbol in zip(rows, symbols, strict=True)]
+
+
+def snapshot(session, venue, symbol, kind, deadline=float("inf")):
+    if venue not in FEEDS or symbol not in FEEDS[venue][0] or kind not in FEEDS[venue][1]:
+        raise ValueError("Unknown public feed")
+    return _fetch(session, venue, (symbol,), kind, deadline)[0]
+
+
+def snapshots(symbols=MAJORS):
+    symbols = selected(symbols)
+    deadline = time.monotonic() + 270
     with requests.Session() as session:
         session.trust_env = False
-        rows = [snapshot(session, venue, symbol, kind)
-                for venue, (symbols, kinds) in FEEDS.items() for symbol in symbols for kind in kinds]
+        rows = _fetch(session, "hyperliquid", symbols, "metaAndAssetCtxs", deadline)
+        for symbol in symbols:
+            for kind in BINANCE_KINDS:
+                rows.append(snapshot(session, "binance", symbol + "USDT", kind, deadline))
+            rows.append(snapshot(session, "hyperliquid", symbol, "l2Book", deadline))
     save("snapshots", rows)
 
 
-def liquidations():
-    feed = dict(feed="binance/forceOrder", source=STREAM, published_ms=None)
+def liquidations(symbols=MAJORS):
+    contracts = tuple(s + "USDT" for s in selected(symbols))
+    streams = "/".join(s.lower() + "@forceOrder" for s in contracts)
+    stream = "wss://fstream.binance.com/market/stream?streams=" + streams
+    feed = dict(feed="binance/forceOrder", source=stream, published_ms=None)
     while True:
         rows = []
         try:
-            with connect(STREAM, proxy=None) as socket:
+            with connect(stream, proxy=None) as socket:
                 deadline = time.monotonic() + 60
                 while True:
                     try:
@@ -122,8 +154,8 @@ def liquidations():
                     received = now_ms()
                     data = json.loads(raw)["data"]
                     order = data["o"]
-                    if data["e"] != "forceOrder" or order["s"] not in ("BTCUSDT", "ETHUSDT"):
-                        raise ValueError("Unexpected stream")
+                    if data["e"] != "forceOrder" or order["s"] not in contracts:
+                        continue
                     rows.append(feed | dict(received_ms=received, published_ms=int(data["E"]),
                                             symbol=order["s"], side=order["S"],
                                             average_price=order["ap"], filled_quantity=order["z"]))
@@ -136,8 +168,9 @@ def liquidations():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["snapshots", "liquidations"])
+    parser.add_argument("--symbols", nargs="+", choices=MAJORS, default=MAJORS)
     args = parser.parse_args()
     if args.mode == "snapshots":
-        snapshots()
+        snapshots(args.symbols)
     else:
-        liquidations()
+        liquidations(args.symbols)

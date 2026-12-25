@@ -81,8 +81,9 @@ def main(argv=None):
         print(f"no data directory at {A.root / 'data'}", file=sys.stderr)
         raise SystemExit(1)
     now = now_ms()
-    for feed, missing, outages in prospective_coverage(A.root, now):
-        print(f"{feed} 5m missing {missing} outages {outages}")
+    for feed, missing, outages, observed, latest in prospective_coverage(A.root, now):
+        print(f"{feed} 5m missing {missing} outages {outages} "
+              f"observed {observed} received_ms {latest if latest is not None else 'none'}")
     rows = datasets(A.root, now)
     for r in rows:
         print(line(r))
