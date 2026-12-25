@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!README.md
+!src/
+!strategies/
+!data/manifests/
+!deploy/collector.sh
+**/__pycache__/
