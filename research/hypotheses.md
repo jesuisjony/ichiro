@@ -112,3 +112,12 @@ Append rows. Do not edit earlier rows.
 | 2026-12-28 | Round 3 H5 delay | v1 | Final 20% of events | 34 | Diagnostic, 102 trades, -0.12945R, +53.4732 bp | strategies/backtests/h5/postmortem.md |
 | 2026-12-28 | Round 3 H5 double | v1 | Final 20% of events | 35 | Diagnostic, 109 trades, -0.40717R, +4.4408 bp | strategies/backtests/h5/postmortem.md |
 | 2026-12-28 | Round 3 H5 random | v1 | Final 20% of events | 36 | Diagnostic, 109 trades, +0.00607R, -10.4412 bp | strategies/backtests/h5/postmortem.md |
+| 2026-12-28 | Round 3 H6 base | v1 | Final 20% of events | 37 | INCONCLUSIVE, non-structural KILL, 35 trades, -0.57585R, -67.3358 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-28 | Round 3 H6 z1 | v1 | Final 20% of events | 38 | Diagnostic, 63 trades, -0.50832R, -47.5480 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-28 | Round 3 H6 z2 | v1 | Final 20% of events | 39 | Diagnostic, 21 trades, -0.39998R, -75.0280 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-28 | Round 3 H6 3h | v1 | Final 20% of events | 40 | Diagnostic, 35 trades, -0.53230R, -66.4126 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-28 | Round 3 H6 12h | v1 | Final 20% of events | 41 | Diagnostic, 35 trades, -0.52662R, -64.8660 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-28 | Round 3 H6 delay | v1 | Final 20% of events | 42 | Diagnostic, 35 trades, -0.43290R, -59.0417 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-28 | Round 3 H6 double | v1 | Final 20% of events | 43 | Diagnostic, 35 trades, -0.75319R, -82.3358 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-28 | Round 3 H6 random | v1 | Final 20% of events | 44 | Diagnostic, 35 trades, -0.29640R, -10.0666 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-28 | Round 3 H6 placebo | v1 | Final 20% of events | 45 | Diagnostic, 34 trades, -0.20790R, -16.7519 bp | strategies/backtests/h6/postmortem.md |

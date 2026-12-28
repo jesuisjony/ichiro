@@ -1,0 +1,15 @@
+INCONCLUSIVE
+Holdout n=35, mean -0.575854R, 95% CI [-0.837953, -0.304164]
+FAIL fixing beats placebo
+FAIL positive validation
+FAIL positive holdout
+FAIL holdout >= 0.10R
+FAIL at least 100 trades
+FAIL positive lower bound
+FAIL random worse by >= 0.10R
+FAIL positive z1
+FAIL positive z2
+FAIL positive 3h
+FAIL positive 12h
+FAIL positive delay
+FAIL positive double
