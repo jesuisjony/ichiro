@@ -104,3 +104,11 @@ Append rows. Do not edit earlier rows.
 | 2026-12-25 | Round 2 H4b 75d | v1 | Oct 12 to Dec 23 holdout | 26 | Neighbor diagnostic, +3.6196% net | strategies/backtests/h4/postmortem.md |
 | 2026-12-25 | Round 2 H4b 18.75% band | v1 | Oct 12 to Dec 23 holdout | 27 | Neighbor diagnostic, -2.8103% net | strategies/backtests/h4/postmortem.md |
 | 2026-12-25 | Round 2 H4b 31.25% band | v1 | Oct 12 to Dec 23 holdout | 28 | Neighbor diagnostic, -2.8213% net | strategies/backtests/h4/postmortem.md |
+| 2026-12-28 | Round 3 H5 base | v1 | Final 20% of events | 29 | FAIL, 109 trades, -0.27428R, +19.4408 bp | strategies/backtests/h5/postmortem.md |
+| 2026-12-28 | Round 3 H5 20bp | v1 | Final 20% of events | 30 | Diagnostic, 117 trades, -0.33082R, +16.2570 bp | strategies/backtests/h5/postmortem.md |
+| 2026-12-28 | Round 3 H5 45bp | v1 | Final 20% of events | 31 | Diagnostic, 101 trades, -0.22570R, +23.7295 bp | strategies/backtests/h5/postmortem.md |
+| 2026-12-28 | Round 3 H5 24h | v1 | Final 20% of events | 32 | Diagnostic, 109 trades, -0.28135R, +27.1074 bp | strategies/backtests/h5/postmortem.md |
+| 2026-12-28 | Round 3 H5 72h | v1 | Final 20% of events | 33 | Diagnostic, 109 trades, -0.24973R, +39.1278 bp | strategies/backtests/h5/postmortem.md |
+| 2026-12-28 | Round 3 H5 delay | v1 | Final 20% of events | 34 | Diagnostic, 102 trades, -0.12945R, +53.4732 bp | strategies/backtests/h5/postmortem.md |
+| 2026-12-28 | Round 3 H5 double | v1 | Final 20% of events | 35 | Diagnostic, 109 trades, -0.40717R, +4.4408 bp | strategies/backtests/h5/postmortem.md |
+| 2026-12-28 | Round 3 H5 random | v1 | Final 20% of events | 36 | Diagnostic, 109 trades, +0.00607R, -10.4412 bp | strategies/backtests/h5/postmortem.md |

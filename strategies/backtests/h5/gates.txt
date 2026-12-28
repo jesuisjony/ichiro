@@ -1,0 +1,14 @@
+FAIL
+Holdout n=109, mean -0.274285R, 95% CI [-0.455618, -0.089675]
+FAIL positive validation
+FAIL positive holdout
+FAIL holdout >= 0.10R
+PASS at least 100 trades
+FAIL positive lower bound
+FAIL random worse by >= 0.10R
+FAIL positive 20bp
+FAIL positive 45bp
+FAIL positive 24h
+FAIL positive 72h
+FAIL positive delay
+FAIL positive double
