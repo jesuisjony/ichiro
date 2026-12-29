@@ -53,3 +53,30 @@ def test_prospective_replay(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="journal history changed"):
         g3_paper.run(tmp_path, later + pd.Timedelta(days=2))
     assert path.read_text() == changed
+
+
+def test_migrated_state(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("G3_STATE_DIR", raising=False)
+    monkeypatch.delenv("G3_REQUIRE_STATE", raising=False)
+    now = pd.Timestamp("2026-12-29 14:00", tz="UTC")
+    g3_paper.run_configured(now)
+    box = tmp_path / "data/derived/g3"
+    volume = tmp_path / "volume"
+    box.rename(volume)
+    original = (volume / "state/paper.json").read_bytes()
+    monkeypatch.setenv("G3_STATE_DIR", str(volume))
+    monkeypatch.setenv("G3_REQUIRE_STATE", "1")
+    card = g3_paper.run_configured(now.normalize() + pd.Timedelta(days=1))
+    assert card["start"] == "2026-12-30T00:00:00+00:00"
+    assert (volume / "state/paper.json").read_bytes() == original
+    assert not box.exists()
+
+
+def test_required_state_blocks_registration(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("G3_STATE_DIR", str(tmp_path))
+    monkeypatch.setenv("G3_REQUIRE_STATE", "1")
+    with pytest.raises(ValueError, match="Missing G3 state"):
+        g3_paper.run_configured(pd.Timestamp("2026-12-29", tz="UTC"))
+    assert not (tmp_path / "state/paper.json").exists()

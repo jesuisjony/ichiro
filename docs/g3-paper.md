@@ -28,6 +28,32 @@ bar on a fill identifies the lagged signal. State lives in `state/paper.json`.
 If a checksum or journal comparison fails, preserve the directory and investigate.
 Restarting with a new directory would register a different prospective period.
 
+## Move the existing run to Railway
+
+1. In the production environment of `ichiro-collector`, create a separate
+   `g3-paper` service from this repository's `main` branch. Leave the collector
+   unchanged. Set these variables only on the new service.
+
+   ```text
+   RAILWAY_DOCKERFILE_PATH=Dockerfile.g3-paper
+   G3_STATE_DIR=/data/g3
+   G3_REQUIRE_STATE=1
+   ```
+
+2. Mount a new persistent volume at `/data/g3`. Keep cron disabled during migration.
+   Temporarily set the start command to `sleep infinity` so you can transfer files.
+3. Stop the box scheduler and wait for any running pass to exit. From the box,
+   use [Railway's volume transfer options](https://docs.railway.com/volumes/reference)
+   to copy the contents of `data/derived/g3/` into `/data/g3/`. Include the journal,
+   reports, and cached inputs. Keep the box copy as a backup.
+4. Compare the copied files with the source. Check that `/data/g3/state/paper.json`
+   contains the start `2026-12-30T00:00:00+00:00`. Keep the guard enabled.
+   If state is missing, the runner exits with an error. Restore the copy before retrying.
+5. Clear the temporary start command and set the restart policy to Never.
+   Set [Railway cron](https://docs.railway.com/cron-jobs) to `10 4 * * *`
+   (daily at 04:10 UTC). The image runs `python -m ichiro.g3_paper` once.
+   Verify a successful exit and the same start in `/data/g3/reports/scorecard.json`.
+
 ## Compare with the research code
 
 Use the trusted H7 research directory containing `src/stage1b_signals.py`,
