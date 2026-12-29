@@ -1,6 +1,7 @@
 import fcntl
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -90,7 +91,7 @@ def replay(store, start, end):
     return card
 
 
-def run(root, now):
+def run(root, now, *, require_state=False):
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".lock").open("a") as lock:
@@ -100,7 +101,7 @@ def run(root, now):
         if digest != SPEC.with_suffix(".sha256").read_text().split()[0]:
             raise ValueError("G3 spec checksum mismatch")
         if not store.state:
-            if journal.files(root):
+            if require_state or journal.files(root):
                 raise ValueError("Missing G3 state")
             start = now.normalize() + pd.Timedelta(days=1)
             store.state.update(start=start.isoformat(), label=LABEL, spec=digest)
@@ -121,5 +122,10 @@ def run(root, now):
         return replay(store, start, end)
 
 
+def run_configured(now):
+    root = os.getenv("G3_STATE_DIR", "data/derived/g3")
+    return run(root, now, require_state=os.getenv("G3_REQUIRE_STATE") == "1")
+
+
 if __name__ == "__main__":
-    print(json.dumps(run("data/derived/g3", pd.Timestamp.now(tz="UTC")), indent=2))
+    print(json.dumps(run_configured(pd.Timestamp.now(tz="UTC")), indent=2))
