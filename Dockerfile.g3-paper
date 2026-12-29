@@ -6,6 +6,8 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY strategies ./strategies
+COPY data/manifests ./data/manifests
 RUN pip install --no-cache-dir -e .
+RUN python -c "import ichiro.g3_paper" && sha256sum -c strategies/g3.sha256
 
 CMD ["python", "-m", "ichiro.g3_paper"]
