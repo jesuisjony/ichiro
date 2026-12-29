@@ -77,15 +77,7 @@ def paths(venue, symbol, start, end):
     return path, manifest
 
 
-def download(venue, symbol, start, end):
-    spec = VENUES[venue]
-    if symbol not in spec.symbols:
-        raise ValueError("Unknown instrument")
-    start, end = pd.to_datetime(start, utc=True), pd.to_datetime(end, utc=True)
-    now = pd.Timestamp.now(tz="UTC")
-    if not start < end <= now or start.floor("h") != start or end.floor("h") != end:
-        raise ValueError("Use a nonempty range of completed UTC hours")
-    hours = pd.date_range(start, end, freq="h", inclusive="left")
+def fetch_hours(venue, symbol, hours):
     pages = []
     for offset in range(0, len(hours), 480):
         page = hours[offset:offset + 480]
@@ -102,7 +94,19 @@ def download(venue, symbol, start, end):
         bars["premium"] = _frame(premium, ["premium"], page).premium
         pages.append(bars.join(rates))
 
-    result = pd.concat(pages)
+    return pd.concat(pages)
+
+
+def download(venue, symbol, start, end):
+    spec = VENUES[venue]
+    if symbol not in spec.symbols:
+        raise ValueError("Unknown instrument")
+    start, end = pd.to_datetime(start, utc=True), pd.to_datetime(end, utc=True)
+    now = pd.Timestamp.now(tz="UTC")
+    if not start < end <= now or start.floor("h") != start or end.floor("h") != end:
+        raise ValueError("Use a nonempty range of completed UTC hours")
+    hours = pd.date_range(start, end, freq="h", inclusive="left")
+    result = fetch_hours(venue, symbol, hours)
     path, manifest = paths(venue, symbol, start, end)
     path.parent.mkdir(parents=True, exist_ok=True)
     manifest.parent.mkdir(parents=True, exist_ok=True)
