@@ -65,3 +65,23 @@ the supplied history. The research code and data stay outside the paper process.
 ```sh
 G3_RESEARCH=/path/to/research .venv/bin/python -m pytest tests/test_g3_signal.py -k local_research_parity
 ```
+
+## Run the interim review
+
+After the [interim rules](../strategies/g3-interim-review.md) and checksum merge,
+run `.venv/bin/python -m ichiro.g3_interim --cutoff 2027-01-19` against the
+registered directory. The command writes `reports/interim-2027-01-19.json`
+and `.md` under `G3_STATE_DIR` (default `data/derived/g3`). The cutoff is
+exclusive UTC. After an integrity failure, investigate the inputs and advance
+the cutoff to the next complete trailing 20-day window.
+
+The review checks both freezes, the ordered journal IDs against state, and
+stressed summaries against the saved scorecard. It requires matching complete
+days across venues. Only days with all six four-hour results count. The
+runner backfills gaps and stores no run log, so P5 counts missing days after
+recovery. The review cannot detect failed attempts absent from saved files.
+
+D4 estimates daily stressed costs from the frozen research record. Subtract
+double-cost net from base net to isolate one copy of costs, double it for
+stress and divide by 545 days. The trigger is twice that rate times the
+number of complete days. The published returns are rounded.
