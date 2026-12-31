@@ -85,3 +85,22 @@ D4 estimates daily stressed costs from the frozen research record. Subtract
 double-cost net from base net to isolate one copy of costs, double it for
 stress and divide by 545 days. The trigger is twice that rate times the
 number of complete days. The published returns are rounded.
+
+## Read-only cost diagnostic
+
+Run `python -m ichiro.g3_costs --history data/raw/liquid --output data/derived/g3-costs`.
+The command writes `reports/g3-cost-diagnostic.md` and `.json` under the output
+directory. It reads the paper journal, state and scorecard under `G3_STATE_DIR`
+(default `data/derived/g3`). Omit `--history` for a prospective-only report.
+
+Supply one hourly Binance file per frozen major using the liquid downloader's
+naming convention, for example `binance-BTCUSDT-2021010100-2025070100.parquet`.
+The reader rejects files whose timestamp statistics cannot establish that every
+bar precedes July 1, 2025 UTC. The first 120 days warm the longest trend
+lookback. Both books start flat on May 1, 2021.
+
+Turnover sums absolute unit changes times the execution open. Each four-hour
+open with any fills counts as one rebalance, including unit adjustments at
+unchanged weights. Totals include partial days. The daily comparison uses only
+UTC days with six results in every book. It subtracts the research rate from
+Binance stressed trading cost per complete day. Funding is signed and separate.
