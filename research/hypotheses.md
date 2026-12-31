@@ -121,3 +121,8 @@ Append rows. Do not edit earlier rows.
 | 2026-12-28 | Round 3 H6 double | v1 | Final 20% of events | 43 | Diagnostic, 35 trades, -0.75319R, -82.3358 bp | strategies/backtests/h6/postmortem.md |
 | 2026-12-28 | Round 3 H6 random | v1 | Final 20% of events | 44 | Diagnostic, 35 trades, -0.29640R, -10.0666 bp | strategies/backtests/h6/postmortem.md |
 | 2026-12-28 | Round 3 H6 placebo | v1 | Final 20% of events | 45 | Diagnostic, 34 trades, -0.20790R, -16.7519 bp | strategies/backtests/h6/postmortem.md |
+| 2026-12-31 | Round 4 H8 base | v1 | Jan 2024 to Jun 2025 validation | 46 | FAIL, net 13.7909%, drawdown 14.0676% | strategies/backtests/h8/postmortem.md |
+| 2026-12-31 | Round 4 H8 scale25 | v1 | Jan 2024 to Jun 2025 validation | 47 | Diagnostic, net 11.4512%, drawdown 10.9208% | strategies/backtests/h8/postmortem.md |
+| 2026-12-31 | Round 4 H8 scale75 | v1 | Jan 2024 to Jun 2025 validation | 48 | Diagnostic, net 13.9779%, drawdown 14.8745% | strategies/backtests/h8/postmortem.md |
+| 2026-12-31 | Round 4 H8 p70 | v1 | Jan 2024 to Jun 2025 validation | 49 | Diagnostic, net 15.1866%, drawdown 11.8361% | strategies/backtests/h8/postmortem.md |
+| 2026-12-31 | Round 4 H8 p90 | v1 | Jan 2024 to Jun 2025 validation | 50 | Diagnostic, net 11.2681%, drawdown 14.4796% | strategies/backtests/h8/postmortem.md |
