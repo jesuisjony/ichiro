@@ -28,7 +28,23 @@ bar on a fill identifies the lagged signal. State lives in `state/paper.json`.
 If a checksum or journal comparison fails, preserve the directory and investigate.
 Restarting with a new directory would register a different prospective period.
 
-## Move the existing run to Railway
+## Railway region and data access
+
+Binance USDⓈ-M futures returned HTTP 451 for public candle requests from the
+US region (`us-west2`) because of regional restrictions. Before deploying,
+confirm that the operator and region are eligible under applicable law and
+each provider’s terms. Verify access from that region to the required public
+data or a permitted equivalent that preserves the frozen G3 rules.
+
+The [December 31 handoff](https://github.com/jesuisjony/ichiro/issues/77#issuecomment-8255070137)
+reports that the move to `europe-west4` on volume `g3-paper-data-eu` is complete
+and catch-up scored through `2026-12-31T04:00:00+00:00`. Keep the existing volume
+and backups, the registered start `2026-12-30T00:00:00+00:00`, and the frozen
+rules. Do not repeat the migration or reset `/data/g3`. Continue the daily
+04:10 UTC checks for a successful exit, an unchanged start and spec digest,
+and a scorecard that advances through the expected bar.
+
+## Initial Railway migration (already completed)
 
 1. In the production environment of `ichiro-collector`, create a separate
    `g3-paper` service from this repository's `main` branch. Leave the collector
